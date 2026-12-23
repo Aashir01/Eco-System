@@ -1,12 +1,14 @@
 "use client";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
-import { time } from "@/lib/format";
+import { dayLong, dayName, time } from "@/lib/format";
+import { useT } from "./i18n";
 
 type Day = { date: string; slots: number[] };
 
 /** A week of real times. `query` is everything /api/slots needs apart from the week. */
 export function SlotPicker({ query, zone, city, value, onPick, startDate }: { query: string; zone: string; city: string; value: number | null; onPick: (ms: number | null) => void; startDate?: string }) {
+  const t = useT();
   const today = DateTime.now().setZone(zone).toISODate()!;
   const [from, setFrom] = useState(startDate && startDate > today ? startDate : today);
   const [days, setDays] = useState<Day[] | null>(null);
@@ -34,9 +36,9 @@ export function SlotPicker({ query, zone, city, value, onPick, startDate }: { qu
   const shift = (n: number) => { const d = DateTime.fromISO(from).plus({ days: n }).toISODate()!; setFrom(d < today ? today : d); onPick(null); };
   const slots = days?.find((d) => d.date === date)?.slots ?? [];
   const parts = [
-    ["Morning", slots.filter((s) => DateTime.fromMillis(s, { zone }).hour < 12)],
-    ["Afternoon", slots.filter((s) => { const h = DateTime.fromMillis(s, { zone }).hour; return h >= 12 && h < 17; })],
-    ["Evening", slots.filter((s) => DateTime.fromMillis(s, { zone }).hour >= 17)],
+    [t("Morning"), slots.filter((s) => DateTime.fromMillis(s, { zone }).hour < 12)],
+    [t("Afternoon"), slots.filter((s) => { const h = DateTime.fromMillis(s, { zone }).hour; return h >= 12 && h < 17; })],
+    [t("Evening"), slots.filter((s) => DateTime.fromMillis(s, { zone }).hour >= 17)],
   ] as const;
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const away = DateTime.now().setZone(here).offset !== DateTime.now().setZone(zone).offset;
@@ -44,31 +46,31 @@ export function SlotPicker({ query, zone, city, value, onPick, startDate }: { qu
   return (
     <div className="slots">
       <div className="week">
-        <button type="button" className="step" onClick={() => shift(-7)} disabled={from <= today} aria-label="Earlier week">‹</button>
+        <button type="button" className="step" onClick={() => shift(-7)} disabled={from <= today} aria-label={t("Earlier week")}>‹</button>
         <div className="days">
           {(days ?? Array.from({ length: 7 }, (_, i) => ({ date: DateTime.fromISO(from).plus({ days: i }).toISODate()!, slots: [] as number[] }))).map((d) => {
-            const x = DateTime.fromISO(d.date, { locale: "en-GB" });
+            const x = DateTime.fromISO(d.date, { zone: "utc" });
             return (
               <button key={d.date} type="button" className="day" aria-pressed={d.date === date} disabled={!d.slots.length} onClick={() => setDate(d.date)}
-                aria-label={`${x.toFormat("cccc d LLLL")}, ${d.slots.length ? `${d.slots.length} times` : "nothing free"}`}>
-                <span>{x.toFormat("ccc")}</span><b>{x.day}</b><small>{!days ? "…" : d.slots.length || "Full"}</small>
+                aria-label={`${dayLong(+x, "utc", t.lang)}${t(", ")}${d.slots.length ? t("{n} times", { n: d.slots.length }) : t("nothing free")}`}>
+                <span>{dayName(+x, "utc", t.lang)}</span><b>{x.day}</b><small>{!days ? "…" : d.slots.length || t("Full##day")}</small>
               </button>
             );
           })}
         </div>
-        <button type="button" className="step" onClick={() => shift(7)} aria-label="Later week">›</button>
+        <button type="button" className="step" onClick={() => shift(7)} aria-label={t("Later week")}>›</button>
       </div>
       <div className="times" aria-busy={!days && !failed}>
-        {failed ? <p>We couldn't load the times. <button type="button" className="linkish" onClick={() => setRetry((r) => r + 1)}>Try again</button></p>
-          : !days ? <p className="soft">Checking the diary…</p>
-          : !days.some((d) => d.slots.length) ? <p>Nothing free that week. <button type="button" className="linkish" onClick={() => shift(7)}>Look at the week after</button></p>
+        {failed ? <p>{t("We couldn't load the times.")} <button type="button" className="linkish" onClick={() => setRetry((r) => r + 1)}>{t("Try again")}</button></p>
+          : !days ? <p className="soft">{t("Checking the diary…")}</p>
+          : !days.some((d) => d.slots.length) ? <p>{t("Nothing free that week.")} <button type="button" className="linkish" onClick={() => shift(7)}>{t("Look at the week after")}</button></p>
           : parts.filter(([, s]) => s.length).map(([label, s]) => (
             <div key={label}>
               <h4>{label}</h4>
               <div className="time-grid">{s.map((ms) => <button key={ms} type="button" className="slot" aria-pressed={value === ms} onClick={() => onPick(ms)}>{time(ms, zone)}</button>)}</div>
             </div>
           ))}
-        {days && away && <p className="soft small">Times are {city} time.</p>}
+        {days && away && <p className="soft small">{t("Times are {city} time.", { city })}</p>}
       </div>
     </div>
   );

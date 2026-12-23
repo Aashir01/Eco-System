@@ -9,6 +9,7 @@ export type Business = {
   cancel_hours: number; lead_minutes: number; is_demo: boolean; created_at: Date;
   area: string; lat: number | null; lng: number | null; audience: Audience;
   ask_public: boolean; // customers may ask the assistant on the public page
+  walkins: boolean; // people can take a token and wait
 };
 
 /** Who a place is for. Some salons and spas only take women, some barbers only men. */
@@ -26,7 +27,7 @@ export type Status = "pending" | "confirmed" | "completed" | "cancelled" | "decl
 export type Booking = {
   id: string; ref: string; business_id: string; service_id: string; staff_id: string; customer_id: string | null;
   customer_name: string; customer_email: string; customer_phone: string; service_name: string; starts_at: Date;
-  ends_at: Date; busy_until: Date; price_cents: number; currency: string; status: Status; source: "online" | "desk";
+  ends_at: Date; busy_until: Date; price_cents: number; currency: string; status: Status; source: "online" | "desk" | "walkin";
   note: string; created_at: Date;
 };
 
@@ -35,6 +36,6 @@ export type Review = {
 };
 
 export type Card = {
-  id: string; slug: string; app: AppKey; name: string; tagline: string; city: string; area: string; address: string; currency: string; audience: Audience; cover: string | null;
+  id: string; slug: string; app: AppKey; name: string; tagline: string; city: string; area: string; address: string; currency: string; audience: Audience; walkins: boolean; cover: string | null;
   rating: number | null; reviews: number; from_cents: number | null; service_names: string[];
 };

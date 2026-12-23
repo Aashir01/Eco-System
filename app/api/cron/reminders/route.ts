@@ -5,6 +5,7 @@ import { bookingByRef } from "@/lib/data";
 import { q } from "@/lib/db";
 import { refreshRates } from "@/lib/rates";
 import { flushOutbox, mail, messages } from "@/lib/mail";
+import { tFor } from "@/lib/i18n/server";
 
 /** Call hourly with "Authorization: Bearer $CRON_SECRET". Sends day-before reminders, retries stuck email and keeps exchange rates fresh. */
 export async function GET(req: NextRequest) {
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   );
   for (const { ref } of due) {
     const b = (await bookingByRef(ref))!;
-    const m = messages.reminder(b);
+    const m = messages.reminder(b, tFor(b.customer_lang));
     await mail(b.customer_email, m.subject, m.body);
   }
   const rates = await refreshRates().catch((e) => { console.error("Exchange rates weren't refreshed:", e); return null; });

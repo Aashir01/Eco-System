@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import type { AppKey } from "@/lib/apps";
+import { useT } from "../i18n";
+import { type T } from "@/lib/i18n/core";
 
 /**
  * What someone marks here can be medical, so it goes in sessionStorage and never in the URL,
@@ -29,11 +31,12 @@ export function FinderBar({ app, note, category, cta, empty }: { app: AppKey; no
 }
 
 export function Chips<T extends string>({ label, options, value, onPick }: { label: string; options: readonly { key: T; label: string }[]; value: T | null; onPick: (v: T) => void }) {
+  const t = useT();
   return (
     <fieldset className="chips">
       <legend>{label}</legend>
       {options.map((o) => (
-        <button key={o.key} type="button" className="chip" aria-pressed={value === o.key} onClick={() => onPick(o.key)}>{o.label}</button>
+        <button key={o.key} type="button" className="chip" aria-pressed={value === o.key} onClick={() => onPick(o.key)}>{t(o.label)}</button>
       ))}
     </fieldset>
   );

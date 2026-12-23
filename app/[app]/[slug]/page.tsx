@@ -13,7 +13,11 @@ import { currentUser, deskRole } from "@/lib/auth";
 import { about, only } from "@/lib/currency";
 import { isFavourite, profile } from "@/lib/data";
 import { clock, dayShort, duration, money, monthYear, WEEKDAYS, whereIs } from "@/lib/format";
+import { plural } from "@/lib/i18n/core";
+import { openTokenOf, queueOf, takingNow } from "@/lib/queue";
 import { currencyView } from "@/lib/rates";
+import { getT } from "@/lib/i18n/server";
+import { Phone } from "@/components/rich";
 
 type P = { params: Promise<{ app: string; slug: string }>; searchParams: Promise<{ category?: string; with?: string }> };
 
@@ -24,6 +28,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function Profile({ params, searchParams }: P) {
+  const t = await getT();
   const { app, slug } = await params;
   if (!isApp(app)) notFound();
   const [p, user, sp, all] = await Promise.all([profile(app, slug), currentUser(), searchParams, currencyView()]);
@@ -33,6 +38,8 @@ export default async function Profile({ params, searchParams }: P) {
   const runs = !!(await deskRole(user, biz));
   if (biz.status !== "live" && !runs) notFound();
   const fav = user ? await isFavourite(user.id, biz.id) : false;
+  const line = biz.walkins && biz.status === "live" ? await queueOf(biz) : null;
+  const token = line && user ? await openTokenOf(biz, user.id) : null;
   const path = `/${app}/${slug}`;
   const view = only(all, biz.currency);
   const converted = about(100, biz.currency, view) !== null;
@@ -43,34 +50,36 @@ export default async function Profile({ params, searchParams }: P) {
     <>
       <Header app={app} />
       <main id="main" className="wrap profile">
-        {biz.status !== "live" && <p className="notice">Only you can see this page until the listing is approved.</p>}
+        {biz.status !== "live" && <p className="notice">{t("Only you can see this page until the listing is approved.")}</p>}
         <div className="profile-head">
           {photos[0] ? <img className="plate" src={`/api/photo/${photos[0].id}?size=large`} width={photos[0].width} height={photos[0].height} alt={biz.name} /> : <Plate app={app} name={biz.name} />}
           <div>
-            <h1>{biz.name}</h1>
-            <p className="lede">{biz.tagline}</p>
-            <p className="card-meta"><Stars rating={p.rating} count={p.count} /><span>{whereIs(biz)}</span>{biz.audience !== "everyone" && <span className="tag">{AUDIENCE[biz.audience]}</span>}</p>
+            <h1><bdi>{biz.name}</bdi></h1>
+            <p className="lede"><bdi>{biz.tagline}</bdi></p>
+            <p className="card-meta"><Stars rating={p.rating} count={p.count} /><span><bdi>{whereIs(biz)}</bdi></span>{biz.audience !== "everyone" && <span className="tag">{t(AUDIENCE[biz.audience])}</span>}</p>
             <div className="row">
-              <Link className="btn" href={`${path}/book?${ask({ category })}`}>Book</Link>
-              <form action={toggleFavourite.bind(null, biz.id, path)}><button className="btn btn-quiet" aria-pressed={fav}>{fav ? "Saved" : "Save"}</button></form>
+              <Link className="btn" href={`${path}/book?${ask({ category })}`}>{t("Book")}</Link>
+              {line && <Link className="btn btn-quiet" href={token ? `/token/${token.id}` : `${path}/queue`}>{token ? t("See your token") : t("Take a token")}</Link>}
+              <form action={toggleFavourite.bind(null, biz.id, path)}><button className="btn btn-quiet" aria-pressed={fav}>{fav ? t("Saved") : t("Save")}</button></form>
             </div>
+            {line && <p className="soft">{takingNow(biz, line) ? line.waiting.length ? plural(t, line.waiting.length, "Walk in today: {n} person waiting", "Walk in today: {n} people waiting") : t("Walk in today: nobody waiting") : t("They take walk-ins, but not right now.")}</p>}
           </div>
         </div>
-        {photos.length > 1 && <ul className="gallery" aria-label="Photos">{photos.slice(1).map((x, i) => <li key={x.id}><a href={`/api/photo/${x.id}?size=large`}><img src={`/api/photo/${x.id}`} width={x.width} height={x.height} alt={`${biz.name}, photo ${i + 2}`} loading="lazy" /></a></li>)}</ul>}
+        {photos.length > 1 && <ul className="gallery" aria-label={t("Photos")}>{photos.slice(1).map((x, i) => <li key={x.id}><a href={`/api/photo/${x.id}?size=large`}><img src={`/api/photo/${x.id}`} width={x.width} height={x.height} alt={t("{name}, photo {n}", { name: biz.name, n: i + 2 })} loading="lazy" /></a></li>)}</ul>}
         <div className="profile-grid">
           <div>
             <section>
-              <h2>Services</h2>
-              {converted && <p className="soft">You pay in {biz.currency} at the visit. The {view.code} prices are a guide, using rates from {dayShort(new Date(view.asOf), "utc")}.</p>}
-              {services.length === 0 && <p className="soft">Nothing listed yet.</p>}
+              <h2>{t("Services")}</h2>
+              {converted && <p className="soft">{t("You pay in {currency} at the visit. The {view} prices are a guide, using rates from {day}.", { currency: biz.currency, view: view.code, day: dayShort(new Date(view.asOf), "utc", t.lang) })}</p>}
+              {services.length === 0 && <p className="soft">{t("Nothing listed yet.")}</p>}
               {cats.map((c) => (
                 <div key={c} className="menu">
-                  <h3>{categoryLabel(app, c)}</h3>
+                  <h3>{t(categoryLabel(app, c))}</h3>
                   <ul>{services.filter((s) => s.category === c).map((s) => (
                     <li key={s.id}>
-                      <span><b>{s.name}</b><small>{s.description}</small></span>
-                      <span className="menu-end"><b><Price cents={s.price_cents} currency={biz.currency} view={view} /></b><small>{converted && s.price_cents > 0 && `${money(s.price_cents, biz.currency)}, `}{duration(s.duration_min)}</small></span>
-                      <Link className="btn btn-quiet" href={`${path}/book?${ask({ service: s.id })}`} aria-label={`Book ${s.name}`}>Book</Link>
+                      <span><b><bdi>{s.name}</bdi></b><small><bdi>{s.description}</bdi></small></span>
+                      <span className="menu-end"><b><Price cents={s.price_cents} currency={biz.currency} view={view} /></b><small>{converted && s.price_cents > 0 && `${money(s.price_cents, biz.currency)}${t(", ")}`}{duration(s.duration_min, t)}</small></span>
+                      <Link className="btn btn-quiet" href={`${path}/book?${ask({ service: s.id })}`} aria-label={t("Book {name}", { name: s.name })}>{t("Book")}</Link>
                     </li>
                   ))}</ul>
                 </div>
@@ -78,17 +87,17 @@ export default async function Profile({ params, searchParams }: P) {
             </section>
             {biz.ask_public && biz.status === "live" && assistantReady() && <PublicAsk slug={slug} name={biz.name} />}
             <section>
-              <h2>What people said</h2>
+              <h2>{t("What people said")}</h2>
               {reviews.length ? <ul className="reviews">{reviews.map((r) => (
-                <li key={r.id}><p className="card-meta"><Stars rating={r.rating} /><span className="soft">{r.author}, {monthYear(r.created_at)}, {r.service_name}</span></p>{r.body && <p>{r.body}</p>}{r.reply && <p className="reply"><b>{biz.name}:</b> {r.reply}</p>}</li>
-              ))}</ul> : <p className="soft">No reviews yet. Only people who've been can leave one.</p>}
+                <li key={r.id}><p className="card-meta"><Stars rating={r.rating} /><span className="soft"><bdi>{r.author}</bdi>{t(", ")}{monthYear(r.created_at, t.lang)}{t(", ")}<bdi>{r.service_name}</bdi></span></p>{r.body && <p><bdi>{r.body}</bdi></p>}{r.reply && <p className="reply"><b><bdi>{biz.name}</bdi>:</b> <bdi>{r.reply}</bdi></p>}</li>
+              ))}</ul> : <p className="soft">{t("No reviews yet. Only people who've been can leave one.")}</p>}
             </section>
           </div>
           <aside>
-            {biz.about && <section><h2>About</h2><p>{biz.about}</p></section>}
-            <section><h2>Team</h2><ul className="team">{staff.map((s) => <li key={s.id}><b>{s.name}</b><small>{s.title}</small>{s.bio && <p>{s.bio}</p>}<Link href={`${path}/book?staff=${s.id}`}>Book with {s.name.split(" ")[0]}</Link></li>)}</ul></section>
-            <section><h2>Open</h2><table className="hours"><tbody>{WEEKDAYS.map((d, i) => { const h = hours.find((x) => x.weekday === i + 1); return <tr key={d}><th scope="row">{d}</th><td>{h ? `${clock(h.opens)} to ${clock(h.closes)}` : "Closed"}</td></tr>; })}</tbody></table></section>
-            <section><h2>Find them</h2><p>{biz.address}<br />{biz.area && <>{biz.area}, </>}{biz.city}, {biz.country}<br /><a href={map} target="_blank" rel="noreferrer">Open in Google Maps</a><br />{biz.phone && <a href={`tel:${biz.phone.replace(/[^\d+]/g, "")}`}>{biz.phone}</a>}</p>{APPS[app].licence && biz.licence && <p className="soft small">{APPS[app].licence}: {biz.licence}</p>}</section>
+            {biz.about && <section><h2>{t("About")}</h2><p><bdi>{biz.about}</bdi></p></section>}
+            <section><h2>{t("Team")}</h2><ul className="team">{staff.map((s) => <li key={s.id}><b><bdi>{s.name}</bdi></b><small><bdi>{s.title}</bdi></small>{s.bio && <p><bdi>{s.bio}</bdi></p>}<Link href={`${path}/book?staff=${s.id}`}>{t("Book with {name}", { name: s.name.split(" ")[0] })}</Link></li>)}</ul></section>
+            <section><h2>{t("Open")}</h2><table className="hours"><tbody>{WEEKDAYS.map((d, i) => { const h = hours.find((x) => x.weekday === i + 1); return <tr key={d}><th scope="row">{t(d)}</th><td>{h ? t("{a} to {b}", { a: clock(h.opens), b: clock(h.closes) }) : t("Closed")}</td></tr>; })}</tbody></table></section>
+            <section><h2>{t("Find them")}</h2><p><bdi>{biz.address}</bdi><br />{biz.area && <><bdi>{biz.area}</bdi>{t(", ")}</>}<bdi>{biz.city}</bdi>{t(", ")}<bdi>{biz.country}</bdi><br /><a href={map} target="_blank" rel="noreferrer">{t("Open in Google Maps")}</a><br />{biz.phone && <Phone n={biz.phone} />}</p>{APPS[app].licence && biz.licence && <p className="soft small">{t(APPS[app].licence!)}: <bdi>{biz.licence}</bdi></p>}</section>
           </aside>
         </div>
       </main>

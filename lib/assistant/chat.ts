@@ -3,13 +3,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import { DateTime } from "luxon";
 import { APPS, isPlan, PLANS } from "../apps";
 import type { DeskRole } from "../auth";
-import { BookingError } from "../booking";
+
 import { one, q } from "../db";
 import { FormError } from "../form";
+import { tell, ToldError } from "../i18n/core";
 import type { Business } from "../types";
 import { claude, MODEL, sorry } from "./model";
 import { promptFor, versionOf } from "./prompt";
 import { definitions, TOOLS, type Ctx, type Kind } from "./tools";
+import { type T } from "../i18n/core";
 
 type Param = Anthropic.Beta.BetaMessageParam;
 type Block = Anthropic.Beta.BetaContentBlockParam;
@@ -41,7 +43,8 @@ const MAX_QUESTIONS: Record<Kind, number> = { desk: 40, public: 12 }; // per cha
 const system = (c: Ctx) => {
   const now = DateTime.now().setZone(c.biz.timezone).setLocale("en-GB");
   const who = c.kind === "public" ? "The person is a customer on the public page." : c.role === "owner" ? "The person is the owner." : "The person works at the front desk. They can't see income or change prices, services, documents or time off.";
-  return `This app adds the following to each question. The business is ${JSON.stringify(c.biz.name)}, a ${APPS[c.biz.app].place} in ${JSON.stringify(c.biz.city)} that charges in ${c.biz.currency}. It's now ${now.toFormat("cccc d LLLL yyyy, HH:mm")} there (${now.toISODate()}). ${who}${c.kind === "public" && APPS[c.biz.app].urgent ? ` The advice for emergencies in this trade: ${APPS[c.biz.app].urgent}` : ""}`;
+  const reads = c.t.lang === "en" ? "" : ` They have the app set to ${{ ur: "Urdu" }[c.t.lang]}.`;
+  return `This app adds the following to each question. The business is ${JSON.stringify(c.biz.name)}, a ${APPS[c.biz.app].place} in ${JSON.stringify(c.biz.city)} that charges in ${c.biz.currency}. It's now ${now.toFormat("cccc d LLLL yyyy, HH:mm")} there (${now.toISODate()}). ${who}${reads}${c.kind === "public" && APPS[c.biz.app].urgent ? ` The advice for emergencies in this trade: ${APPS[c.biz.app].urgent}` : ""}`;
 };
 
 const add = (chat: Chat, role: Param["role"], content: unknown) =>
@@ -102,7 +105,7 @@ export async function openChat(c: Ctx, o: { chatId?: string; userId: string | nu
 /** Checks what can be refused before anything streams. Returns the work itself. */
 export async function ask(c: Ctx, chat: Chat, text: string): Promise<(emit: Emit) => Promise<void>> {
   if (!(await takeQuestion(c.biz, c.kind))) {
-    throw new FormError(c.kind === "public" ? `Questions are used up for this month. Call ${c.biz.phone || "them"} instead.` : "You've used all of this month's questions. They start again on the 1st, or move up a plan for more.");
+    throw c.kind === "public" ? new FormError("Questions are used up for this month. Call {phone} instead.", { phone: c.biz.phone }) : new FormError("You've used all of this month's questions. They start again on the 1st, or move up a plan for more.");
   }
   return (emit) => hold(chat.id, async () => {
     const results = await settle(chat);
@@ -171,9 +174,10 @@ async function attempt(c: Ctx, name: string, input: unknown, step: "read" | "che
   try {
     return { content: await fn(c, parsed.data) };
   } catch (e) {
-    if (e instanceof FormError || e instanceof BookingError) return { content: e.message, failed: true };
+    // Someone reads the result of a change on its card. Everything else goes to the model.
+    if (e instanceof ToldError) return { content: step === "run" ? tell(c.t, e.msg) : e.message, failed: true };
     console.error(`Assistant tool ${name} failed:`, e);
-    return { content: "That didn't work because of a fault in the app.", failed: true };
+    return { content: c.t("That didn't work because of a fault in the app."), failed: true };
   }
 }
 
@@ -182,12 +186,12 @@ async function run(c: Ctx, chat: Chat, emit: Emit) {
   try {
     for (let round = 0; round < ROUNDS; round++) {
       const m = await turn(c, await history(chat), emit);
-      if (m.stop_reason === "refusal") { emit({ t: "drop" }); return await say("I can't help with that one."); }
+      if (m.stop_reason === "refusal") { emit({ t: "drop" }); return await say(c.t("I can't help with that one.")); }
       if (m.stop_reason !== "tool_use" && m.stop_reason !== "end_turn") {
         emit({ t: "drop" });
-        return await say("That answer came out too long and was cut off. Ask for a smaller piece of it.");
+        return await say(c.t("That answer came out too long and was cut off. Ask for a smaller piece of it."));
       }
-      if (!m.content.length) return await say("I have nothing to add to that.");
+      if (!m.content.length) return await say(c.t("I have nothing to add to that."));
       await add(chat, "assistant", m.content);
       const sources = [...new Set(m.content.flatMap((b) => (b.type === "text" ? (b.citations ?? []) : [])).flatMap((x) => (x.type === "search_result_location" && x.title ? [x.title] : [])))];
       if (sources.length) emit({ t: "sources", titles: sources });
@@ -196,9 +200,9 @@ async function run(c: Ctx, chat: Chat, emit: Emit) {
 
       let waiting = false;
       await Promise.all(uses.map(async (u) => {
-        const t = TOOLS[c.kind][u.name];
+        const t = Object.hasOwn(TOOLS[c.kind], u.name) ? TOOLS[c.kind][u.name] : undefined;
         const changes = !!t?.check;
-        if (t) emit({ t: "doing", label: t.label });
+        if (t) emit({ t: "doing", label: c.t(t.label) });
         const out = await attempt(c, u.name, u.input, changes ? "check" : "read");
         const ready = changes && !out.failed;
         const result: Result | null = ready ? null : { type: "tool_result", tool_use_id: u.id, content: out.content, ...(out.failed && { is_error: true }) };
@@ -210,11 +214,11 @@ async function run(c: Ctx, chat: Chat, emit: Emit) {
       if (waiting) return; // the person decides, and decide() picks it up from there
       await add(chat, "user", await resultsFor(chat, uses, ""));
     }
-    await say("I've looked in a lot of places and still don't have an answer. Try asking about one part of it.");
+    await say(c.t("I've looked in a lot of places and still don't have an answer. Try asking about one part of it."));
   } catch (e) {
     console.error("Assistant failed:", e);
     emit({ t: "drop" });
-    emit({ t: "error", message: sorry(e) });
+    emit({ t: "error", message: c.t(sorry(e)) });
   }
 }
 
@@ -263,7 +267,7 @@ export async function itemsOf(chat: Chat): Promise<Item[]> {
 }
 
 /** Sends events as one JSON object per line. The work carries on if the person closes the page, and is there when they come back. */
-export function streamed(work: (emit: Emit) => Promise<void>, first: Event[] = []): Response {
+export function streamed(c: Ctx, work: (emit: Emit) => Promise<void>, first: Event[] = []): Response {
   const enc = new TextEncoder();
   let open = true;
   const body = new ReadableStream<Uint8Array>({
@@ -274,7 +278,7 @@ export function streamed(work: (emit: Emit) => Promise<void>, first: Event[] = [
         await work(emit);
       } catch (e) {
         if (!(e instanceof FormError)) console.error("Assistant stream failed:", e);
-        emit({ t: "error", message: e instanceof FormError ? e.message : "Something went wrong. Try again." });
+        emit({ t: "error", message: e instanceof FormError ? tell(c.t, e.msg) : c.t("Something went wrong. Try again.") });
       }
       if (open) { open = false; ctl.close(); }
     },

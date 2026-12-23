@@ -1,18 +1,20 @@
+import { mark } from "./i18n/core";
+
 /** Where the platform starts. Everything else is opt-in from here. */
 export const HOME = { country: "Pakistan", currency: "PKR" } as const;
 
 /** Currencies people can view prices in, in the order the platform launches. */
 export const CURRENCY_GROUPS = [
-  { label: "Pakistan", items: [["PKR", "Pakistani rupee"]] },
+  { label: mark("Pakistan"), items: [["PKR", mark("Pakistani rupee")]] },
   {
-    label: "Asia and the Gulf",
+    label: mark("Asia and the Gulf"),
     items: [
-      ["AED", "UAE dirham"], ["SAR", "Saudi riyal"], ["QAR", "Qatari riyal"], ["INR", "Indian rupee"], ["BDT", "Bangladeshi taka"], ["LKR", "Sri Lankan rupee"],
-      ["MYR", "Malaysian ringgit"], ["SGD", "Singapore dollar"], ["IDR", "Indonesian rupiah"], ["TRY", "Turkish lira"], ["CNY", "Chinese yuan"], ["JPY", "Japanese yen"],
+      ["AED", mark("UAE dirham")], ["SAR", mark("Saudi riyal")], ["QAR", mark("Qatari riyal")], ["INR", mark("Indian rupee")], ["BDT", mark("Bangladeshi taka")], ["LKR", mark("Sri Lankan rupee")],
+      ["MYR", mark("Malaysian ringgit")], ["SGD", mark("Singapore dollar")], ["IDR", mark("Indonesian rupiah")], ["TRY", mark("Turkish lira")], ["CNY", mark("Chinese yuan")], ["JPY", mark("Japanese yen")],
     ],
   },
-  { label: "Europe and the UK", items: [["EUR", "Euro"], ["GBP", "British pound"], ["CHF", "Swiss franc"], ["SEK", "Swedish krona"]] },
-  { label: "America and Australia", items: [["USD", "US dollar"], ["CAD", "Canadian dollar"], ["AUD", "Australian dollar"]] },
+  { label: mark("Europe and the UK"), items: [["EUR", mark("Euro")], ["GBP", mark("British pound")], ["CHF", mark("Swiss franc")], ["SEK", mark("Swedish krona")]] },
+  { label: mark("America and Australia"), items: [["USD", mark("US dollar")], ["CAD", mark("Canadian dollar")], ["AUD", mark("Australian dollar")]] },
 ] as const;
 
 export const CURRENCIES: string[] = CURRENCY_GROUPS.flatMap((g) => g.items.map(([code]) => code));
@@ -46,11 +48,11 @@ export function roundAbout(cents: number) {
   return Math.round(units / step) * step * 100;
 }
 
-/** The converted amount, or null when the price is already in the visitor's currency or has no rate. */
+/** The converted amount, rounded, or null when the price is already in the visitor's currency or has no rate. */
 export function about(cents: number, currency: string, view: View): string | null {
   if (!cents || currency === view.code) return null;
   const c = convert(cents, currency, view.code, view.rates);
-  return c === null ? null : `about ${money(roundAbout(c), view.code)}`;
+  return c === null ? null : money(roundAbout(c), view.code);
 }
 
 /** Only the rates one page needs, so the full table isn't sent to the browser. */

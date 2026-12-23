@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { addPhoto } from "@/app/actions/desk";
 import type { FormState } from "@/lib/form";
 import { Said } from "./ui";
+import { useT } from "./i18n";
 
 /** Phones take photos far bigger than a page needs. Shrinking them here saves the owner's data. */
 async function shrink(file: File) {
@@ -18,6 +19,7 @@ async function shrink(file: File) {
 }
 
 export function PhotoUpload({ slug, room }: { slug: string; room: number }) {
+  const t = useT();
   const [state, setState] = useState<FormState>(null);
   const [busy, go] = useTransition();
   const [left, setLeft] = useState(0);
@@ -27,41 +29,42 @@ export function PhotoUpload({ slug, room }: { slug: string; room: number }) {
     for (const [i, f] of files.slice(0, room).entries()) {
       setLeft(Math.min(files.length, room) - i);
       const small = await shrink(f).catch(() => null);
-      if (!small) { last = { error: `We couldn't read ${f.name}. Use a JPEG or PNG.` }; break; }
+      if (!small) { last = { error: t("We couldn't read {file}. Use a JPEG or PNG.", { file: f.name }) }; break; }
       const fd = new FormData();
       fd.set("photo", small);
       last = await addPhoto(slug, fd);
       if (last?.error) break;
     }
-    if (!last?.error && files.length > room) last = { ok: `Added ${room}. That's all the space you have.` };
+    if (!last?.error && files.length > room) last = { ok: t("Added {n}. That's all the space you have.", { n: room }) };
     setState(last);
     if (input.current) input.current.value = "";
   });
   return (
     <div className="form">
-      <label className="field"><span>Add photos</span><input ref={input} type="file" accept="image/*" multiple disabled={busy} onChange={(e) => send([...(e.target.files ?? [])])} /></label>
-      {busy ? <p role="status">Uploading, {left} to go…</p> : <Said state={state} />}
+      <label className="field"><span>{t("Add photos")}</span><input ref={input} type="file" accept="image/*" multiple disabled={busy} onChange={(e) => send([...(e.target.files ?? [])])} /></label>
+      {busy ? <p role="status">{t("Uploading, {n} to go…", { n: left })}</p> : <Said state={state} />}
     </div>
   );
 }
 
 /** The map position, typed in or taken from the phone while standing in the shop. */
 export function PositionField({ lat, lng }: { lat: number | null; lng: number | null }) {
+  const t = useT();
   const [at, setAt] = useState({ lat: lat === null ? "" : String(+lat.toFixed(5)), lng: lng === null ? "" : String(+lng.toFixed(5)) });
   const [said, setSaid] = useState<FormState>(null);
   const here = () => {
-    setSaid({ ok: "Asking your device…" });
+    setSaid({ ok: t("Asking your device…") });
     navigator.geolocation.getCurrentPosition(
-      (p) => { setAt({ lat: p.coords.latitude.toFixed(5), lng: p.coords.longitude.toFixed(5) }); setSaid({ ok: "Got it. Save to keep it." }); },
-      () => setSaid({ error: "Your device didn't share its position. Type the two numbers instead." }), { timeout: 15_000 });
+      (p) => { setAt({ lat: p.coords.latitude.toFixed(5), lng: p.coords.longitude.toFixed(5) }); setSaid({ ok: t("Got it. Save to keep it.") }); },
+      () => setSaid({ error: t("Your device didn't share its position. Type the two numbers instead.") }), { timeout: 15_000 });
   };
   return (
     <fieldset>
-      <legend>Position on the map (lets people nearby find you)</legend>
+      <legend>{t("Position on the map (lets people nearby find you)")}</legend>
       <div className="trio">
-        <label className="field"><span>Latitude</span><input name="lat" inputMode="decimal" value={at.lat} onChange={(e) => setAt({ ...at, lat: e.target.value })} /></label>
-        <label className="field"><span>Longitude</span><input name="lng" inputMode="decimal" value={at.lng} onChange={(e) => setAt({ ...at, lng: e.target.value })} /></label>
-        <p className="field"><button type="button" className="btn btn-quiet" onClick={here}>I'm there now</button></p>
+        <label className="field"><span>{t("Latitude")}</span><input name="lat" inputMode="decimal" value={at.lat} onChange={(e) => setAt({ ...at, lat: e.target.value })} /></label>
+        <label className="field"><span>{t("Longitude")}</span><input name="lng" inputMode="decimal" value={at.lng} onChange={(e) => setAt({ ...at, lng: e.target.value })} /></label>
+        <p className="field"><button type="button" className="btn btn-quiet" onClick={here}>{t("I'm there now")}</button></p>
       </div>
       <Said state={said} />
     </fieldset>

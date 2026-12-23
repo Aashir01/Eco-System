@@ -5,9 +5,12 @@ import { requireUser, tooMany } from "@/lib/auth";
 import { BookingError, canChange, canReview, createBooking, moveBooking } from "@/lib/booking";
 import { bookingByRef } from "@/lib/data";
 import { db, isDuplicate, one, q } from "@/lib/db";
-import { FormError, guard, int, isUuid, pickedStaff, text, type FormState } from "@/lib/form";
+import { FormError, int, isUuid, pickedStaff, text, type FormState } from "@/lib/form";
 import { mail, messages } from "@/lib/mail";
 import type { Business, Service } from "@/lib/types";
+import { getT, tFor } from "@/lib/i18n/server";
+import { mark } from "@/lib/i18n/core";
+import { guard } from "@/lib/guard";
 
 async function serviceAndBusiness(serviceId: unknown) {
   if (!isUuid(serviceId)) throw new FormError("Pick a service first.");
@@ -17,9 +20,6 @@ async function serviceAndBusiness(serviceId: unknown) {
   return { service, biz };
 }
 
-async function ownerEmail(bizId: string) {
-  return (await one<{ email: string }>("select u.email from users u join businesses b on b.owner_id = u.id where b.id = $1", [bizId]))!.email;
-}
 
 export async function book(_: FormState, fd: FormData): Promise<FormState> {
   return guard(async () => {
@@ -34,10 +34,10 @@ export async function book(_: FormState, fd: FormData): Promise<FormState> {
     });
     if (phone !== user.phone) await q("update users set phone = $2 where id = $1", [user.id, phone]);
     const view = (await bookingByRef(b.ref))!;
-    const mine = messages.booked(view);
+    const mine = messages.booked(view, await getT());
     await mail(user.email, mine.subject, mine.body);
-    const desk = messages.newAtDesk(view);
-    await mail(await ownerEmail(biz.id), desk.subject, desk.body);
+    const desk = messages.newAtDesk(view, tFor(view.owner_lang));
+    await mail(view.owner_email, desk.subject, desk.body);
     redirect(`/booking/${b.ref}?new=1`);
   });
 }
@@ -55,9 +55,10 @@ export async function move(ref: string, _: FormState, fd: FormData): Promise<For
     const { service, biz } = await serviceAndBusiness(b.service_id);
     await moveBooking(await db(), { booking: b, biz, service, start: Number(fd.get("start")) });
     const view = (await bookingByRef(b.ref))!;
-    const m = messages.moved(view);
+    const m = messages.moved(view, await getT());
     await mail(view.customer_email, m.subject, m.body);
-    await mail(await ownerEmail(biz.id), `Moved by the customer: ${view.service_name}`, messages.newAtDesk(view).body);
+    const theirs = tFor(view.owner_lang);
+    await mail(view.owner_email, theirs(mark("Moved by the customer: {service}"), { service: view.service_name }), messages.newAtDesk(view, theirs).body);
     redirect(`/booking/${b.ref}?moved=1`);
   });
 }
@@ -69,11 +70,12 @@ export async function cancel(ref: string): Promise<FormState> {
     const row = await one("update bookings set status = 'cancelled' where id = $1 and status in ('pending', 'confirmed') returning id", [b.id]);
     if (!row) throw new BookingError("This booking was already closed.");
     const view = (await bookingByRef(b.ref))!;
-    const m = messages.status(view)!;
+    const m = messages.status(view, await getT())!;
     await mail(view.customer_email, m.subject, m.body);
-    await mail(await ownerEmail(b.business_id), `Cancelled by the customer: ${view.service_name}`, messages.newAtDesk(view).body);
+    const theirs = tFor(view.owner_lang);
+    await mail(view.owner_email, theirs(mark("Cancelled by the customer: {service}"), { service: view.service_name }), messages.newAtDesk(view, theirs).body);
     revalidatePath(`/booking/${b.ref}`);
-    return { ok: "Cancelled. The time is free again." };
+    return { ok: mark("Cancelled. The time is free again.") };
   });
 }
 
@@ -93,7 +95,7 @@ export async function review(ref: string, _: FormState, fd: FormData): Promise<F
       throw e;
     }
     revalidatePath(`/booking/${b.ref}`);
-    return { ok: "Thanks. Your review is up." };
+    return { ok: mark("Thanks. Your review is up.") };
   });
 }
 

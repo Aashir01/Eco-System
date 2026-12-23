@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { Footer, Theme } from "@/components/shell";
-import { APPS, isApp } from "@/lib/apps";
+import { APPS, isApp, localApp } from "@/lib/apps";
+import { getT } from "@/lib/i18n/server";
 
 type P = { params: Promise<{ app: string }> };
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { app } = await params;
   if (!isApp(app)) return {};
-  const a = APPS[app];
+  const a = localApp(app, await getT());
   return {
     title: { default: `${a.name}: ${a.headline}`, template: `%s | ${a.name}` },
     description: a.lede, applicationName: a.name,

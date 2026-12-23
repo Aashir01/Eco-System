@@ -4,6 +4,7 @@ import { ask, decide, itemsOf, openChat, usedThisMonth, type CardView, type Even
 import { searchPassages, split } from "@/lib/assistant/passages";
 import { definitions, ranges, type Ctx } from "@/lib/assistant/tools";
 import { migrate, openPglite, type Db } from "@/lib/db";
+import { english } from "@/lib/i18n/core";
 import { seed } from "@/lib/seed";
 import type { Booking, Business, Service, Staff } from "@/lib/types";
 import { fakeClaude, results, type Body, type Reply } from "./fake-claude";
@@ -25,7 +26,7 @@ beforeAll(async () => {
   [biz] = await db.query<Business>("select * from businesses where slug = 'bright-street-dental'");
   [other] = await db.query<Business>("select * from businesses where slug = 'olive-and-oak-hair'");
   owner = biz.owner_id;
-  desk = { biz, role: "owner", kind: "desk" };
+  desk = { biz, role: "owner", kind: "desk", t: english };
   [service] = await db.query<Service>("select * from services where business_id = $1 order by sort limit 1", [biz.id]);
   [staff] = await db.query<Staff>("select * from staff where business_id = $1 order by sort limit 1", [biz.id]);
 });
@@ -172,7 +173,7 @@ test("a model that never stops looking things up is stopped", async () => {
 
 test("the monthly allowance holds, and customers can't use the owner's half", async () => {
   script = () => ({ text: "ok" });
-  const pub: Ctx = { biz, role: null, kind: "public" };
+  const pub: Ctx = { biz, role: null, kind: "public", t: english };
   await db.query("insert into assistant_usage (business_id, month, kind, questions) values ($1, date_trunc('month', now())::date, 'public', 100)", [biz.id]);
   await expect(say("Hi", pub, undefined, null)).rejects.toThrow("used up");
   expect((await say("Hi")).text).toBe("ok");
@@ -181,8 +182,8 @@ test("the monthly allowance holds, and customers can't use the owner's half", as
 });
 
 test("customers get only public tools and public documents", async () => {
-  const pub: Ctx = { biz, role: null, kind: "public" };
-  expect(definitions("public").map((t) => t.name)).toEqual(["search_knowledge", "get_business", "find_times"]);
+  const pub: Ctx = { biz, role: null, kind: "public", t: english };
+  expect(definitions("public").map((t) => t.name)).toEqual(["search_knowledge", "get_business", "find_times", "get_queue"]);
   propose({ name: "list_bookings", input: { from: "2026-12-01", to: "2026-12-31" } }, { name: "search_knowledge", input: { query: "family discount crowns lab" } });
   const r = await say("Who is booked today?", pub, undefined, null);
   expect(r.text).toContain("no such tool");

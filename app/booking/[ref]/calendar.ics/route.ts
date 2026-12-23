@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { bookingByRef } from "@/lib/data";
+import { getT } from "@/lib/i18n/server";
 
 const esc = (s: string) => s.replace(/[\\;,]/g, (c) => "\\" + c).replace(/\r?\n/g, "\\n");
 const utc = (d: Date) => DateTime.fromJSDate(d, { zone: "utc" }).toFormat("yyyyLLdd'T'HHmmss'Z'");
@@ -22,10 +23,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ ref: strin
   const user = await currentUser();
   const b = await bookingByRef(ref);
   if (!b || !user || b.customer_id !== user.id) return new NextResponse(null, { status: 404 });
+  const t = await getT();
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kilter//Bookings//EN", "BEGIN:VEVENT",
     `UID:${b.ref}@kilter`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(b.starts_at)}`, `DTEND:${utc(b.ends_at)}`,
-    `SUMMARY:${esc(`${b.service_name} at ${b.business}`)}`, `LOCATION:${esc(whereIs(b))}`,
+    `SUMMARY:${esc(t("{service} at {place}", { service: b.service_name, place: b.business }))}`, `LOCATION:${esc(whereIs(b))}`,
     `STATUS:${["cancelled", "declined"].includes(b.status) ? "CANCELLED" : b.status === "pending" ? "TENTATIVE" : "CONFIRMED"}`,
     "END:VEVENT", "END:VCALENDAR",
   ];

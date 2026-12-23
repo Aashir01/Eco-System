@@ -7,12 +7,15 @@ import { APPS, isApp, isPlan, PLANS } from "@/lib/apps";
 import { newToken, requireBusiness, requireUser, sha, tooMany } from "@/lib/auth";
 import { db, one, q } from "@/lib/db";
 import { blockDays, bookAtDesk, changeStatus, moveAtDesk, replyTo } from "@/lib/desk";
-import { parseClock, plural, WEEKDAYS } from "@/lib/format";
-import { cents, email, FormError, guard, int, isUuid, pickedStaff, text, type FormState } from "@/lib/form";
+import { parseClock, WEEKDAYS } from "@/lib/format";
+import { cents, email, FormError, int, isUuid, pickedStaff, text, type FormState } from "@/lib/form";
 import { baseUrl, mail } from "@/lib/mail";
 import type { Business, Status } from "@/lib/types";
+import { mark, msg, type Msg } from "@/lib/i18n/core";
+import { tFor, getT } from "@/lib/i18n/server";
+import { guard } from "@/lib/guard";
 
-const done = (slug: string, ok: string): FormState => {
+const done = (slug: string, ok: string | Msg) => {
   revalidatePath(`/desk/${slug}`, "layout");
   return { ok };
 };
@@ -82,7 +85,7 @@ export async function setStatus(slug: string, ref: string, to: Status): Promise<
   return guard(async () => {
     const { biz } = await requireBusiness(slug);
     await changeStatus(biz, String(ref), to);
-    return done(slug, "Saved");
+    return done(slug, mark("Saved##form"));
   });
 }
 
@@ -130,14 +133,14 @@ export async function saveService(slug: string, id: string | null, _: FormState,
       await t("delete from staff_services where service_id = $1", [row.id]);
       await t("insert into staff_services select s.id, $1 from staff s where s.business_id = $2 and s.id::text = any($3::text[])", [row.id, biz.id, staff]);
     });
-    return done(slug, staff.length ? "Saved" : "Saved. Nobody offers it yet, so it can't be booked.");
+    return done(slug, staff.length ? mark("Saved##form") : mark("Saved. Nobody offers it yet, so it can't be booked."));
   });
 }
 
 async function checkSeats(biz: Business, exceptId?: string) {
   const plan = PLANS[isPlan(biz.plan) ? biz.plan : "solo"];
   const row = await one<{ n: number }>("select count(*)::int as n from staff where business_id = $1 and active and ($2::text is null or id::text <> $2)", [biz.id, exceptId ?? null]);
-  if (row!.n >= plan.seats) throw new FormError(`The ${plan.name} plan has ${plan.seats === 1 ? "one calendar" : `${plan.seats} calendars`}. Move up a plan to add another.`);
+  if (row!.n >= plan.seats) throw plan.seats === 1 ? new FormError("The {label} plan has one calendar. Move up a plan to add another.", { label: plan.name }) : new FormError("The {label} plan has {n} calendars. Move up a plan to add another.", { label: plan.name, n: plan.seats });
 }
 
 export async function saveStaff(slug: string, id: string | null, _: FormState, fd: FormData): Promise<FormState> {
@@ -153,10 +156,10 @@ export async function saveStaff(slug: string, id: string | null, _: FormState, f
       if (!raw) return [];
       const ranges = raw.split(",").map((part) => {
         const [a, b, extra] = part.trim().split(/\s*[-–]\s*/).map(parseClock);
-        if (a == null || b == null || extra !== undefined || b <= a || a > 1439) throw new FormError(`${day}: write hours like 09:00-13:00, 14:00-17:30.`);
+        if (a == null || b == null || extra !== undefined || b <= a || a > 1439) throw new FormError("{label}: write hours like 09:00-13:00, 14:00-17:30.", { label: day });
         return { weekday: i + 1, a, b };
       }).sort((x, y) => x.a - y.a);
-      if (ranges.some((r, n) => n && r.a < ranges[n - 1].b)) throw new FormError(`${day}: those hours overlap.`);
+      if (ranges.some((r, n) => n && r.a < ranges[n - 1].b)) throw new FormError("{label}: those hours overlap.", { label: day });
       return ranges;
     });
 
@@ -170,7 +173,7 @@ export async function saveStaff(slug: string, id: string | null, _: FormState, f
       for (const h of hours) await t("insert into staff_hours (staff_id, weekday, start_min, end_min) values ($1,$2,$3,$4)", [row.id, h.weekday, h.a, h.b]);
       if (!id) await t("insert into staff_services select $1, id from services where business_id = $2", [row.id, biz.id]);
     });
-    return done(slug, id ? "Saved" : "Added. They offer every service until you change that.");
+    return done(slug, id ? mark("Saved##form") : mark("Added. They offer every service until you change that."));
   });
 }
 
@@ -178,7 +181,7 @@ export async function addTimeOff(slug: string, staffId: string, _: FormState, fd
   return guard(async () => {
     const { biz } = await requireBusiness(slug, "owner");
     const n = await blockDays(biz, staffId, String(fd.get("from")), String(fd.get("to")), text(fd, "reason", "Reason", { max: 80, required: false }));
-    return done(slug, n ? `Blocked out. ${plural(n, "existing booking")} in that time still ${n > 1 ? "need" : "needs"} moving.` : "Blocked out.");
+    return done(slug, !n ? mark("Blocked out.") : n === 1 ? mark("Blocked out. One booking in that time still needs moving.") : msg("Blocked out. {n} bookings in that time still need moving.", { n }));
   });
 }
 
@@ -197,14 +200,14 @@ export async function saveSettings(slug: string, _: FormState, fd: FormData): Pr
     const recheck = !!cfg.licence && licence !== biz.licence && biz.status === "live";
     await q(
       `update businesses set name=$2, tagline=$3, about=$4, address=$5, city=$6, country=$7, phone=$8, licence=$9,
-         auto_confirm=$10, cancel_hours=$11, lead_minutes=$12, area=$14, audience=$15, lat=$16, lng=$17, status = case when $13 then 'pending' else status end where id = $1`,
+         auto_confirm=$10, cancel_hours=$11, lead_minutes=$12, area=$14, audience=$15, lat=$16, lng=$17, walkins=$18, status = case when $13 then 'pending' else status end where id = $1`,
       [biz.id, text(fd, "name", "Business name", { max: 80 }), text(fd, "tagline", "One-line description", { max: 90, required: false }),
         text(fd, "about", "About", { max: 1200, required: false }), text(fd, "address", "Street address", { max: 160 }), text(fd, "city", "City", { max: 60 }),
         text(fd, "country", "Country", { max: 60 }), text(fd, "phone", "Phone", { max: 40 }), licence, fd.get("auto") === "on",
         int(fd, "cancel", "Cancellation notice", 0, 336), int(fd, "lead", "Shortest notice", 0, 336) * 60, recheck,
-        text(fd, "area", "Area", { max: 60, required: false }), ["women", "men"].find((x) => x === fd.get("audience")) ?? "everyone", ...point(fd)],
+        text(fd, "area", "Area", { max: 60, required: false }), ["women", "men"].find((x) => x === fd.get("audience")) ?? "everyone", ...point(fd), fd.get("walkins") === "on"],
     );
-    return done(slug, recheck ? "Saved. We'll check the new licence number, and your listing is hidden until then." : "Saved");
+    return done(slug, recheck ? mark("Saved. We'll check the new licence number, and your listing is hidden until then.") : mark("Saved##form"));
   });
 }
 
@@ -212,7 +215,7 @@ export async function replyReview(slug: string, id: string, _: FormState, fd: Fo
   return guard(async () => {
     const { biz } = await requireBusiness(slug);
     await replyTo(biz, id, text(fd, "reply", "Reply", { max: 600, required: false }));
-    return done(slug, "Saved");
+    return done(slug, mark("Saved##form"));
   });
 }
 
@@ -227,9 +230,12 @@ export async function inviteMember(slug: string, _: FormState, fd: FormData): Pr
     await q("delete from invites where business_id = $1 and (email = $2 or expires_at < now())", [biz.id, to]);
     await q("insert into invites (token_hash, business_id, email, expires_at) values ($1, $2, $3, now() + interval '7 days')", [sha(token), biz.id, to]);
     const link = `${baseUrl()}/invite/${token}`;
-    await mail(to, `${biz.name} wants to add you to their desk`, `You'll be able to see the diary and take bookings.\n\nAccept within 7 days: ${link}\n\nIf you weren't expecting this, ignore it.`);
+    // Someone with an account reads it in their language. Anyone else gets the language of whoever invited them.
+    const known = await one<{ lang: string }>("select lang from users where lower(email) = $1", [to]);
+    const t = known ? tFor(known.lang) : await getT();
+    await mail(to, t("{place} wants to add you to their desk", { place: biz.name }), `${t("You'll be able to see the diary and take bookings.")}\n\n${t("Accept within 7 days:")} ${link}\n\n${t("If you weren't expecting this, ignore it.")}`);
     revalidatePath(`/desk/${slug}`, "layout");
-    return { ok: `Sent. If the email doesn't arrive, give them this link: ${link}` };
+    return { ok: msg("Sent. If the email doesn't arrive, give them this link: {link}", { link }) };
   });
 }
 
@@ -249,7 +255,7 @@ export async function removeMember(slug: string, userId: string): Promise<FormSt
   return guard(async () => {
     const { biz } = await requireBusiness(slug, "owner");
     if (isUuid(userId)) await q("delete from members where business_id = $1 and user_id = $2", [biz.id, userId]);
-    return done(slug, "Removed");
+    return done(slug, mark("Removed"));
   });
 }
 
@@ -259,7 +265,7 @@ export async function reportReview(slug: string, id: string, _: FormState, fd: F
     const why = text(fd, "why", "Reason", { max: 300 });
     const row = isUuid(id) && (await one("update reviews set reported = $3 where id = $1 and business_id = $2 and hidden_reason is null returning id", [id, biz.id, why]));
     if (!row) throw new FormError("That review is gone.");
-    return done(slug, "Reported. We'll read it and decide.");
+    return done(slug, mark("Reported. We'll read it and decide."));
   });
 }
 
@@ -277,14 +283,14 @@ export async function addPhoto(slug: string, fd: FormData): Promise<FormState> {
     try {
       [large, small] = await Promise.all([at(1600, 80), at(640, 74)]);
     } catch {
-      throw new FormError(`We couldn't read ${file.name}. Use a JPEG or PNG.`);
+      throw new FormError("We couldn't read {file}. Use a JPEG or PNG.", { file: file.name });
     }
     const row = await one(
       `insert into photos (business_id, sort, width, height, large, small)
        select $1, coalesce(max(sort), 0) + 1, $2, $3, $4, $5 from photos where business_id = $1 having count(*) < ${MAX_PHOTOS} returning id`,
       [biz.id, large.info.width, large.info.height, large.data, small.data]);
-    if (!row) throw new FormError(`You can have ${MAX_PHOTOS} photos. Delete one to add another.`);
-    return done(slug, "Added");
+    if (!row) throw new FormError("You can have {n} photos. Delete one to add another.", { n: MAX_PHOTOS });
+    return done(slug, mark("Added"));
   });
 }
 
@@ -292,7 +298,7 @@ export async function deletePhoto(slug: string, id: string): Promise<FormState> 
   return guard(async () => {
     const { biz } = await requireBusiness(slug, "owner");
     if (isUuid(id)) await q("delete from photos where id = $1 and business_id = $2", [id, biz.id]);
-    return done(slug, "Deleted");
+    return done(slug, mark("Deleted"));
   });
 }
 
@@ -300,6 +306,6 @@ export async function coverPhoto(slug: string, id: string): Promise<FormState> {
   return guard(async () => {
     const { biz } = await requireBusiness(slug, "owner");
     if (isUuid(id)) await q("update photos set sort = (select min(sort) - 1 from photos where business_id = $2) where id = $1 and business_id = $2", [id, biz.id]);
-    return done(slug, "Saved");
+    return done(slug, mark("Saved##form"));
   });
 }

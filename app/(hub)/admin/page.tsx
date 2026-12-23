@@ -7,10 +7,14 @@ import { requireAdmin } from "@/lib/auth";
 import { one, q } from "@/lib/db";
 import { dayShort } from "@/lib/format";
 import type { Business } from "@/lib/types";
+import { titled, getT } from "@/lib/i18n/server";
+import { mark } from "@/lib/i18n/core";
 
-export const metadata: Metadata = { title: "Admin" };
+export const generateMetadata = titled("Admin");
+const LISTING = { live: mark("Live"), pending: mark("Waiting"), suspended: mark("Suspended") };
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const text = (await searchParams).q?.trim() ?? "";
   const [stats, perApp, list, mailbox, flagged, ai] = await Promise.all([
@@ -29,23 +33,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const max = Math.max(1, ...perApp.map((p) => p.n));
   return (
     <div className="wrap">
-      <div className="page-head"><h1>Admin</h1><Link href="/admin/reviews">Reviews{flagged!.n > 0 && ` (${flagged!.n} reported)`}</Link></div>
+      <div className="page-head"><h1>{t("Admin")}</h1><Link href="/admin/reviews">{t("Reviews")}{flagged!.n > 0 && ` (${t("{n} reported", { n: flagged!.n })})`}</Link></div>
       <ul className="stats">
-        <li><b>{stats!.live}</b>live listings</li><li><b>{stats!.waiting}</b>waiting for approval</li><li><b>{stats!.members}</b>accounts</li><li><b>{stats!.week}</b>bookings made this week</li><li><b>{mailbox!.n}</b>emails not sent</li><li><b>{ai!.n}</b>assistant questions this month, about ${cost(ai!).toFixed(2)}</li>
+        <li><b>{stats!.live}</b>{t("live listings")}</li><li><b>{stats!.waiting}</b>{t("waiting for approval")}</li><li><b>{stats!.members}</b>{t("accounts")}</li><li><b>{stats!.week}</b>{t("bookings made this week")}</li><li><b>{mailbox!.n}</b>{t("emails not sent")}</li><li><b>{ai!.n}</b>{t("assistant questions this month, about {cost}", { cost: `$${cost(ai!).toFixed(2)}` })}</li>
       </ul>
-      <section><h2>Listings per app</h2><ul className="bars">{APP_KEYS.map((k) => { const n = perApp.find((p) => p.app === k)?.n ?? 0; return <li key={k}><span>{APPS[k].name}</span><span className="bar"><i style={{ width: `${(n / max) * 100}%`, background: APPS[k].colors.field }} /></span><b>{n}</b></li>; })}</ul></section>
+      <section><h2>{t("Listings per app")}</h2><ul className="bars">{APP_KEYS.map((k) => { const n = perApp.find((p) => p.app === k)?.n ?? 0; return <li key={k}><span><bdi>{APPS[k].name}</bdi></span><span className="bar"><i style={{ width: `${(n / max) * 100}%`, background: APPS[k].colors.field }} /></span><b>{n}</b></li>; })}</ul></section>
       <section>
-        <div className="page-head"><h2>Businesses</h2><form className="mini-search"><input name="q" defaultValue={text} placeholder="Name, city or owner email" aria-label="Search businesses" /><button className="btn btn-quiet">Search</button></form></div>
+        <div className="page-head"><h2>{t("Businesses")}</h2><form className="mini-search"><input name="q" defaultValue={text} placeholder={t("Name, city or owner email")} aria-label={t("Search businesses")} /><button className="btn btn-quiet">{t("Search")}</button></form></div>
         <div className="scroll"><table>
-          <thead><tr><th>Business</th><th>App</th><th>Owner</th><th>Licence</th><th>Plan</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{t("Business")}</th><th>{t("App")}</th><th>{t("Owner")}</th><th>{t("Licence")}</th><th>{t("Plan")}</th><th>{t("Status")}</th><th /></tr></thead>
           <tbody>
             {list.map((b) => (
               <tr key={b.id}>
-                <td><Link href={`/desk/${b.slug}`}>{b.name}</Link><small>{b.city}, joined {dayShort(b.created_at, "utc")}</small></td>
-                <td>{APPS[b.app].name}</td><td>{b.email}</td><td>{b.licence || "Not needed"}</td>
-                <td><form action={setPlan.bind(null, b.id)} className="mini"><select name="plan" defaultValue={b.plan} aria-label={`Plan for ${b.name}`}>{Object.entries(PLANS).map(([k, p]) => <option key={k} value={k}>{p.name}</option>)}</select><button className="linkish">Set</button></form></td>
-                <td><span className={`pill pill-${b.status}`}>{b.status}</span></td>
-                <td>{b.status !== "live" ? <form action={setListing.bind(null, b.id, "live")}><button className="btn">{b.status === "pending" ? "Approve" : "Restore"}</button></form> : <form action={setListing.bind(null, b.id, "suspended")}><button className="btn btn-quiet">Suspend</button></form>}</td>
+                <td><Link href={`/desk/${b.slug}`}><bdi>{b.name}</bdi></Link><small>{t("{city}, joined {day}", { city: b.city, day: dayShort(b.created_at, "utc", t.lang) })}</small></td>
+                <td><bdi>{APPS[b.app].name}</bdi></td><td>{b.email}</td><td>{b.licence || t("Not needed")}</td>
+                <td><form action={setPlan.bind(null, b.id)} className="mini"><select name="plan" defaultValue={b.plan} aria-label={t("Plan for {name}", { name: b.name })}>{Object.entries(PLANS).map(([k, p]) => <option key={k} value={k}>{t(p.name)}</option>)}</select><button className="linkish">{t("Set")}</button></form></td>
+                <td><span className={`pill pill-${b.status}`}>{t(LISTING[b.status])}</span></td>
+                <td>{b.status !== "live" ? <form action={setListing.bind(null, b.id, "live")}><button className="btn">{b.status === "pending" ? t("Approve") : t("Restore")}</button></form> : <form action={setListing.bind(null, b.id, "suspended")}><button className="btn btn-quiet">{t("Suspend")}</button></form>}</td>
               </tr>
             ))}
           </tbody>

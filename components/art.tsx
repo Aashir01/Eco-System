@@ -1,4 +1,5 @@
 import type { AppKey } from "@/lib/apps";
+import { getT } from "@/lib/i18n/server";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -134,14 +135,15 @@ const ART: Record<AppKey, (a: Args) => React.ReactNode> = {
   },
 };
 
-export function Stars({ rating, count }: { rating: number | null; count?: number }) {
-  if (!rating) return <span className="stars soft">No reviews yet</span>;
+export async function Stars({ rating, count }: { rating: number | null; count?: number }) {
+  const t = await getT();
+  if (!rating) return <span className="stars soft">{t("No reviews yet")}</span>;
   return (
     <span className="stars">
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 1.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L10 15.1 4.700 18l1.100-6L1.400 7.800l6-.8z" fill="currentColor" /></svg>
       <b>{rating.toFixed(1)}</b>
       {count !== undefined && <span className="soft">({count})</span>}
-      <span className="sr">out of 5</span>
+      <span className="sr">{t("out of 5")}</span>
     </span>
   );
 }

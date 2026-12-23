@@ -1,19 +1,21 @@
 import { DateTime } from "luxon";
 import { randomInt } from "node:crypto";
 import type { Db } from "./db";
+import { mark, ToldError } from "./i18n/core";
 import { slotsFor, type Busy, type Range } from "./slots";
 import type { Booking, Business, Service } from "./types";
 
 export const HORIZON_DAYS = 90;
 
 /** An error whose message is safe to show the person booking. */
-export class BookingError extends Error {}
+export class BookingError extends ToldError {}
 
 export type DaySlots = { date: string; slots: { start: number; staff: string[] }[] };
 
 type Diary = Map<string, { hours: Map<number, Range[]>; busy: Busy[] }>;
 
-async function diaries(db: Db, staffIds: string[], from: number, to: number, exceptBooking?: string): Promise<Diary> {
+/** Working hours and taken times per person. Someone seeing a walk-in is taken until that visit should end, or a few more minutes if it runs over. */
+export async function diaries(db: Db, staffIds: string[], from: number, to: number, exceptBooking?: string): Promise<Diary> {
   const out: Diary = new Map(staffIds.map((id) => [id, { hours: new Map(), busy: [] }]));
   if (!staffIds.length) return out;
   const span = [staffIds, new Date(from).toISOString(), new Date(to).toISOString()];
@@ -28,7 +30,11 @@ async function diaries(db: Db, staffIds: string[], from: number, to: number, exc
            and starts_at < $3 and busy_until > $2 and ($4::text is null or id::text <> $4)
        union all
        select staff_id, starts_at, ends_at from time_off
-         where staff_id::text = any($1::text[]) and starts_at < $3 and ends_at > $2`,
+         where staff_id::text = any($1::text[]) and starts_at < $3 and ends_at > $2
+       union all
+       select t.served_by, t.called_at, greatest(t.called_at + make_interval(mins => v.duration_min + v.buffer_min), now() + interval '5 minutes')
+         from tokens t join services v on v.id = t.service_id
+         where t.served_by::text = any($1::text[]) and t.state = 'serving' and t.called_at > now() - interval '12 hours' and t.called_at < $3`,
       [...span, exceptBooking ?? null],
     ),
   ]);
@@ -113,9 +119,9 @@ export async function nextFree(db: Db, ids: string[], category?: string, now = D
 }
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const newRef = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+export const newRef = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 const code = (e: unknown) => (e as { code?: string })?.code;
-const TAKEN = "Someone just took that time. Pick another one.";
+const TAKEN = mark("Someone just took that time. Pick another one.");
 
 async function offered(db: Db, o: { biz: Business; service: Service; staffId?: string | null; women?: boolean; start: number; leadMin?: number; exceptBooking?: string; now?: number }) {
   const date = DateTime.fromMillis(o.start, { zone: o.biz.timezone }).toISODate();
@@ -183,7 +189,7 @@ export function canChange(b: Booking, biz: Pick<Business, "cancel_hours">, now =
 
 export async function moveBooking(db: Db, o: { booking: Booking; biz: Business; service: Service; start: number; now?: number; desk?: boolean; staffId?: string | null }) {
   if (o.desk ? !["pending", "confirmed"].includes(o.booking.status) : !canChange(o.booking, o.biz, o.now)) {
-    throw new BookingError(o.desk ? "This booking is closed, so it can't be moved." : "It's too late to move this online. Call them instead.");
+    throw o.desk ? new BookingError("This booking is closed, so it can't be moved.") : new BookingError("It's too late to move this online. Call them instead.");
   }
   // Keep the length and price that were agreed, even if the service has changed since.
   const b = o.booking;
@@ -218,8 +224,8 @@ export const canReview = (b: Pick<Booking, "status" | "ends_at">, now = Date.now
 
 /** What the desk may do next with a booking. */
 export const NEXT: Record<string, { to: Booking["status"]; label: string; when?: "past" | "future" }[]> = {
-  pending: [{ to: "confirmed", label: "Accept" }, { to: "declined", label: "Decline" }],
-  confirmed: [{ to: "completed", label: "Done", when: "past" }, { to: "no_show", label: "No-show", when: "past" }, { to: "cancelled", label: "Cancel", when: "future" }],
+  pending: [{ to: "confirmed", label: mark("Accept") }, { to: "declined", label: mark("Decline") }],
+  confirmed: [{ to: "completed", label: mark("Done"), when: "past" }, { to: "no_show", label: mark("No-show"), when: "past" }, { to: "cancelled", label: mark("Cancel"), when: "future" }],
 };
 export const nextSteps = (b: Pick<Booking, "status" | "starts_at">, now = Date.now()) =>
   (NEXT[b.status] ?? []).filter((n) => !n.when || (n.when === "past") === +b.starts_at <= now);

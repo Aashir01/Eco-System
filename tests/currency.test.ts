@@ -16,8 +16,8 @@ test("converts through the dollar", () => {
   expect(convert(10000, "XYZ", "PKR", rates)).toBeNull();
 });
 
-test("a converted price says so, a real one doesn't", () => {
-  expect(about(5500, "GBP", view("PKR"))).toBe("about Rs 19,400");
+test("a converted price is rounded, a real one isn't converted", () => {
+  expect(about(5500, "GBP", view("PKR"))).toBe("Rs 19,400");
   expect(about(250000, "PKR", view("PKR"))).toBeNull();
   expect(about(250000, "XYZ", view("PKR"))).toBeNull(); // no rate: show the real price instead
   expect(about(0, "GBP", view("PKR"))).toBeNull();

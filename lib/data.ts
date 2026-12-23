@@ -6,7 +6,7 @@ import { db, one, q } from "./db";
 import type { Booking, Business, Card, Review, Service, Staff } from "./types";
 
 const CARD = `
-  select b.id, b.slug, b.app, b.name, b.tagline, b.city, b.area, b.address, b.currency, b.timezone, b.audience, b.lat, b.lng,
+  select b.id, b.slug, b.app, b.name, b.tagline, b.city, b.area, b.address, b.currency, b.timezone, b.audience, b.walkins, b.lat, b.lng,
     (select id from photos where business_id = b.id order by sort, created_at limit 1) as cover,
     r.rating::float as rating, coalesce(r.n, 0)::int as reviews,
     v.from_cents::int as from_cents, coalesce(v.names, '[]'::jsonb) as service_names
@@ -112,13 +112,13 @@ export const photosOf = (bizId: string) => q<Photo>("select id, width, height fr
 
 export type BookingView = Booking & {
   app: AppKey; slug: string; business: string; address: string; area: string; city: string; timezone: string; business_phone: string;
-  cancel_hours: number; staff_name: string; rhythm_weeks: number | null; reviewed: boolean; owner_id: string;
+  cancel_hours: number; staff_name: string; rhythm_weeks: number | null; reviewed: boolean; owner_id: string; customer_lang: string | null; owner_lang: string; owner_email: string;
 };
 
 const VIEW = `
   select k.*, b.app, b.slug, b.name as business, b.address, b.area, b.city, b.timezone, b.phone as business_phone, b.cancel_hours,
-    b.owner_id, s.name as staff_name, v.rhythm_weeks, exists (select 1 from reviews r where r.booking_id = k.id) as reviewed
-  from bookings k join businesses b on b.id = k.business_id join staff s on s.id = k.staff_id join services v on v.id = k.service_id`;
+    b.owner_id, o.lang as owner_lang, o.email as owner_email, (select lang from users where id = k.customer_id) as customer_lang, s.name as staff_name, v.rhythm_weeks, exists (select 1 from reviews r where r.booking_id = k.id) as reviewed
+  from bookings k join businesses b on b.id = k.business_id join users o on o.id = b.owner_id join staff s on s.id = k.staff_id join services v on v.id = k.service_id`;
 
 export const bookingByRef = (ref: string) => one<BookingView>(`${VIEW} where k.ref = $1`, [ref]);
 export const bookingsOf = (userId: string) => q<BookingView>(`${VIEW} where k.customer_id = $1 order by k.starts_at desc limit 200`, [userId]);

@@ -3,9 +3,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { CardView, Event, Item } from "@/lib/assistant/chat";
+import { useT } from "./i18n";
+import { mark } from "@/lib/i18n/core";
 
 /** Shared by the desk assistant and the question box on public pages. Reads one event per line as the answer is written. */
 function useChat(url: string, slug: string, start: Item[], chatId?: string) {
+  const t = useT();
   const [items, setItems] = useState(start);
   const [chat, setChat] = useState(chatId);
   const [doing, setDoing] = useState<string | null>(null);
@@ -13,7 +16,7 @@ function useChat(url: string, slug: string, start: Item[], chatId?: string) {
 
   async function send(body: Record<string, unknown>, mine?: string): Promise<boolean> {
     setError("");
-    setDoing("Thinking");
+    setDoing(t("Thinking"));
     if (mine) setItems((x) => [...x, { kind: "me", text: mine }]);
     let open = false; // whether the last bubble is still being written
     const on = (e: Event) => {
@@ -23,7 +26,7 @@ function useChat(url: string, slug: string, start: Item[], chatId?: string) {
       if (e.t === "text") {
         const fresh = !open;
         open = true;
-        setDoing("Writing");
+        setDoing(t("Writing"));
         return setItems((x) => {
           const last = x.at(-1);
           return !fresh && last?.kind === "it" ? [...x.slice(0, -1), { ...last, text: last.text + e.d }] : [...x, { kind: "it", text: e.d, sources: [] }];
@@ -38,7 +41,7 @@ function useChat(url: string, slug: string, start: Item[], chatId?: string) {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, chat, ...body }) });
       if (!res.ok || !res.body) {
         const why = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
-        setError(why ?? "That didn't go through. Try again.");
+        setError(why ?? t("That didn't go through. Try again."));
         if (mine) setItems((x) => x.slice(0, -1));
         return false;
       }
@@ -53,7 +56,7 @@ function useChat(url: string, slug: string, start: Item[], chatId?: string) {
       return true;
     } catch (e) {
       console.error(e);
-      setError("The connection dropped. Reload the page to see how far it got.");
+      setError(t("The connection dropped. Reload the page to see how far it got."));
       return true;
     } finally {
       setDoing(null);
@@ -63,41 +66,44 @@ function useChat(url: string, slug: string, start: Item[], chatId?: string) {
 }
 
 function Ask({ busy, onAsk, label, max, placeholder }: { busy: boolean; onAsk: (text: string) => Promise<boolean>; label: string; max: number; placeholder: string }) {
+  const t = useT();
   const [text, setText] = useState("");
   const go = async () => {
-    const t = text.trim();
-    if (!t || busy) return;
+    const words = text.trim();
+    if (!words || busy) return;
     setText("");
-    if (!(await onAsk(t))) setText(t);
+    if (!(await onAsk(words))) setText(words);
   };
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); void go(); }}>
       <textarea aria-label={label} dir="auto" rows={2} maxLength={max} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
-      <button className="btn" disabled={busy || !text.trim()}>Ask</button>
+      <button className="btn" disabled={busy || !text.trim()}>{t("Ask")}</button>
     </form>
   );
 }
 
 function Said({ item }: { item: Extract<Item, { kind: "me" | "it" }> }) {
+  const t = useT();
   return (
     <li className={`says says-${item.kind}`}>
-      <span className="sr">{item.kind === "me" ? "You:" : "Assistant:"}</span>
+      <span className="sr">{item.kind === "me" ? t("You:") : t("Assistant:")}</span>
       <p dir="auto">{item.text}</p>
-      {item.kind === "it" && item.sources.length > 0 && <small>From {item.sources.join(", ")}</small>}
+      {item.kind === "it" && item.sources.length > 0 && <small>{t("From {names}", { names: item.sources.join(", ") })}</small>}
     </li>
   );
 }
 
-const STATE = { running: "Working on it", done: "Done", failed: "Didn't go through", declined: "You said no" };
+const STATE = { running: mark("Working on it"), done: mark("Done"), failed: mark("Didn't go through"), declined: mark("You said no") };
 
 function Card({ card, busy, onAnswer }: { card: CardView; busy: boolean; onAnswer: (yes: boolean) => void }) {
+  const t = useT();
   return (
     <li className={`ask-card ask-card-${card.state}`}>
       <p dir="auto">{card.summary}</p>
       {card.state === "pending" ? (
-        <div className="row"><button type="button" className="btn" disabled={busy} onClick={() => onAnswer(true)}>Confirm</button><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => onAnswer(false)}>No</button></div>
-      ) : <p className="ask-card-state"><b>{STATE[card.state]}.</b> {card.said}</p>}
+        <div className="row"><button type="button" className="btn" disabled={busy} onClick={() => onAnswer(true)}>{t("Confirm")}</button><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => onAnswer(false)}>{t("No")}</button></div>
+      ) : <p className="ask-card-state"><b>{t(STATE[card.state])}{t(". ").trim()}</b> {card.said}</p>}
     </li>
   );
 }
@@ -117,6 +123,7 @@ export function Assistant(p: Shown) {
 }
 
 function DeskChat({ slug, start, chatId, ideas, closed, onMade }: Shown & { onMade: (id: string) => void }) {
+  const t = useT();
   const router = useRouter();
   const { items, setItems, chat, doing, error, send } = useChat("/api/assistant", slug, start, chatId);
   const end = useRef<HTMLDivElement>(null);
@@ -142,7 +149,7 @@ function DeskChat({ slug, start, chatId, ideas, closed, onMade }: Shown & { onMa
     <div className="chat">
       {items.length === 0 && !closed && (
         <div className="chat-start">
-          <p>Ask about your diary, your numbers or anything in your documents. It can also prepare a booking, a move or a price change for you to confirm.</p>
+          <p>{t("Ask about your diary, your numbers or anything in your documents. It can also prepare a booking, a move or a price change for you to confirm.")}</p>
           <div className="chips-list">{ideas.map((i) => <button key={i} type="button" className="chip" disabled={busy} onClick={() => ask(i)}>{i}</button>)}</div>
         </div>
       )}
@@ -152,22 +159,23 @@ function DeskChat({ slug, start, chatId, ideas, closed, onMade }: Shown & { onMa
       <p className="doing" role="status">{doing && `${doing}…`}</p>
       {error && <p className="said said-error" role="alert">{error}</p>}
       <div ref={end} className="chat-end" />
-      {closed ? <p className="notice">{closed} <Link href={`/desk/${slug}/assistant`}>Start a new chat</Link></p>
-        : <Ask busy={busy} onAsk={ask} label="Your question" max={4000} placeholder="Who's coming in tomorrow afternoon?" />}
+      {closed ? <p className="notice">{closed} <Link href={`/desk/${slug}/assistant`}>{t("Start a new chat")}</Link></p>
+        : <Ask busy={busy} onAsk={ask} label={t("Your question")} max={4000} placeholder={t("Who's coming in tomorrow afternoon?")} />}
     </div>
   );
 }
 
 export function PublicAsk({ slug, name }: { slug: string; name: string }) {
+  const t = useT();
   const { items, doing, error, send } = useChat("/api/ask", slug, []);
   return (
-    <section className="public-ask" aria-label={`Ask about ${name}`}>
-      <h2>Ask about {name}</h2>
-      <p className="soft">An AI answers from what {name} has published. It can be wrong and it can't give medical advice, so leave out private details.</p>
+    <section className="public-ask" aria-label={t("Ask about {name}", { name })}>
+      <h2>{t("Ask about {name}", { name })}</h2>
+      <p className="soft">{t("An AI answers from what {name} has published. It can be wrong and it can't give medical advice, so leave out private details.", { name })}</p>
       <ol className="says-list" aria-live="polite">{items.map((i, n) => i.kind !== "card" && <Said key={n} item={i} />)}</ol>
       <p className="doing" role="status">{doing && `${doing}…`}</p>
       {error && <p className="said said-error" role="alert">{error}</p>}
-      <Ask busy={doing !== null} onAsk={(text) => send({ text }, text)} label="Your question" max={500} placeholder="Is there parking? Do you take walk-ins?" />
+      <Ask busy={doing !== null} onAsk={(text) => send({ text }, text)} label={t("Your question")} max={500} placeholder={t("Is there parking? Do you take walk-ins?")} />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { mark } from "./i18n/core";
 import { DateTime } from "luxon";
 import { saveDocument } from "./assistant/passages";
 import { APP_KEYS, type AppKey } from "./apps";
@@ -7,9 +8,9 @@ import { hashPassword } from "./password";
 /** Fictional businesses, people and reviews, so every screen has something on it. */
 export const DEMO_PASSWORD = "kilter-demo";
 export const DEMO_LOGINS = [
-  { email: "customer@kilter.demo", label: "Customer", next: "/account" },
-  { email: "owner@kilter.demo", label: "Business owner", next: "/desk" },
-  { email: "admin@kilter.demo", label: "Platform admin", next: "/admin" },
+  { email: "customer@kilter.demo", label: mark("Customer"), next: "/account" },
+  { email: "owner@kilter.demo", label: mark("Business owner"), next: "/desk" },
+  { email: "admin@kilter.demo", label: mark("Platform admin"), next: "/admin" },
 ];
 
 type Svc = [category: string, name: string, description: string, min: number, buffer: number, price: number, rhythm?: number];
@@ -112,6 +113,7 @@ const AREAS: Record<string, [area: string, lat: number, lng: number][]> = { // o
   London: [["Bloomsbury", 51.522, -0.118], ["Clerkenwell", 51.526, -0.109], ["Peckham", 51.465, -0.073], ["Stoke Newington", 51.561, -0.079], ["Bethnal Green", 51.529, -0.069]],
 };
 const AUDIENCES: Record<string, string> = { "Maison Noor": "women", "Saffron Salon": "women", "Hammam Zayt": "women", "Slow Hands": "women", "North & Nape": "men", "Third Man Barbers": "men" };
+const WALKINS: Record<string, number> = { "olive-and-oak-hair": 4, "half-past-barbers": 5, "fernhill-clinic": 3, "corner-chair": 2, "still-water-rooms": 0 }; // how many are waiting
 const CITY_OF = [0, 0, 1, 2, 3, 4]; // each app's six places: two in Lahore, then one in each other city
 
 const PLACES: Record<AppKey, [name: string, tagline: string][]> = {
@@ -323,11 +325,21 @@ export async function seed(db: Db): Promise<boolean> {
     status: "pending", licence: "DEMO-9001", about: "Two dentists setting up on their own after ten years together.",
   });
 
-  for (const b of t.businesses) b.ask_public = DOCUMENTS.some((d) => d.on === b.slug);
+  for (const b of t.businesses) { b.ask_public = DOCUMENTS.some((d) => d.on === b.slug); b.walkins = String(b.slug) in WALKINS; }
+  // People already waiting when the demo opens. Nobody is being seen yet, so the desk has someone to call.
+  const tokens = Object.entries(WALKINS).flatMap(([slug, n]) => {
+    const b = t.businesses.find((x) => x.slug === slug)!;
+    const services = t.services.filter((s) => s.business_id === b.id);
+    return CUSTOMERS.slice(0, n).map((name, i) => ({
+      id: id(), business_id: b.id, day: DateTime.now().setZone(b.timezone as string).toISODate(), number: i + 1, service_id: services[i % 3].id, women: false,
+      name, phone: "", source: i % 2 ? "online" : "desk", state: "waiting", created_at: DateTime.now().minus({ minutes: (n - i) * 7 }).toISO(),
+    }));
+  });
 
   await db.tx(async (q) => {
     await insert(q, "users", [customer, owner, admin, others]);
     for (const [table, rows] of Object.entries(t)) await insert(q, table, rows);
+    await insert(q, "tokens", tokens);
   });
   for (const d of DOCUMENTS) await saveDocument(db, { businessId: t.businesses.find((b) => b.slug === d.on)!.id as string, title: d.title, body: d.body, open: d.open });
   return true;

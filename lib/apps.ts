@@ -1,3 +1,5 @@
+import type { T } from "./i18n/core";
+
 /**
  * Every app on the platform is one entry here. Adding a trade means adding an entry
  * (and, if it deserves one, its own finder in components/finders).
@@ -131,6 +133,15 @@ export const KILTER: Palette = {
   bg: "#f2f3f0", surface: "#ffffff", ink: "#15181a", soft: "#596064", line: "#d6d9d3",
   accent: "#15181a", onAccent: "#ffffff", field: "#c9e24a", onField: "#15181a", spark: "#c9e24a",
 };
+
+/** The same app with its words in the reader's language. The name stays as it is. */
+export function localApp(app: AppKey, t: T): AppConfig {
+  const a = APPS[app];
+  return {
+    ...a, trade: t(a.trade), pro: t(a.pro), place: t(a.place), places: t(a.places), headline: t(a.headline), lede: t(a.lede), forPros: t(a.forPros), noteLabel: t(a.noteLabel),
+    licence: a.licence && t(a.licence), urgent: a.urgent && t(a.urgent), categories: a.categories.map((c) => ({ ...c, label: t(c.label) })),
+  };
+}
 
 export const APP_KEYS = Object.keys(APPS) as AppKey[];
 export const isApp = (k: unknown): k is AppKey => typeof k === "string" && Object.hasOwn(APPS, k);

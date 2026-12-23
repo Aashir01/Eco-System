@@ -1,27 +1,27 @@
-import { BookingError } from "./booking";
+import { ToldError } from "./i18n/core";
 
 export type FormState = { error?: string; ok?: string } | null;
 
-/** Thrown for anything the person can fix. The message goes on the form. */
-export class FormError extends Error {}
+/** Thrown for anything the person can fix. The message goes on the form, in their language. */
+export class FormError extends ToldError {}
 
 export function text(fd: FormData, key: string, label: string, o: { max?: number; required?: boolean } = {}) {
   const v = String(fd.get(key) ?? "").trim();
-  if (!v && o.required !== false) throw new FormError(`${label} is missing.`);
-  if (v.length > (o.max ?? 120)) throw new FormError(`${label} is too long. Keep it under ${o.max ?? 120} characters.`);
+  if (!v && o.required !== false) throw new FormError("{label} is missing.", { label });
+  if (v.length > (o.max ?? 120)) throw new FormError("{label} is too long. Keep it under {n} characters.", { label, n: o.max ?? 120 });
   return v;
 }
 
 export function int(fd: FormData, key: string, label: string, min: number, max: number) {
   const raw = String(fd.get(key) ?? "").trim();
   const v = Number(raw);
-  if (!raw || !Number.isInteger(v) || v < min || v > max) throw new FormError(`${label} should be a whole number from ${min} to ${max}.`);
+  if (!raw || !Number.isInteger(v) || v < min || v > max) throw new FormError("{label} should be a whole number from {min} to {max}.", { label, min, max });
   return v;
 }
 
 export function cents(fd: FormData, key: string, label: string) {
   const raw = String(fd.get(key) ?? "").trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw)) throw new FormError(`${label} should be an amount like 45 or 45.50.`);
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw)) throw new FormError("{label} should be an amount like 45 or 45.50.", { label });
   return Math.round(Number(raw) * 100);
 }
 
@@ -47,15 +47,6 @@ export function pickedStaff(fd: FormData): { staffId: string | null; women: bool
   return { staffId: v, women: false };
 }
 
-/** Turns expected errors into a message on the form. Redirects and real faults pass through. */
-export async function guard(fn: () => Promise<FormState>): Promise<FormState> {
-  try {
-    return await fn();
-  } catch (e) {
-    if (e instanceof FormError || e instanceof BookingError) return { error: e.message };
-    throw e;
-  }
-}
 
 export const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

@@ -38,6 +38,22 @@ An owner can invite receptionists. They get the diary, reviews and the assistant
 
 The platform admin approves new listings, suspends them, sets plans and takes down reviews that a business has reported.
 
+## Walk-ins
+
+A business can switch on walk-ins in its settings. People then take a numbered token on their phone, by scanning the code on the door, or from the receptionist. They need no account. The token page shows how many are ahead and roughly how long it will be.
+
+The desk has a Walk-ins tab. One press finishes a visit and calls the next number. Someone who missed their turn can go back in line with the same number. `/queue/<business>` is a screen for the waiting room, and it prints as a poster for the door.
+
+Bookings come first. The wait is worked out from the gaps between them, so a long visit waits for a gap it fits in. While someone is being served, that person's time is closed to online booking. Finished walk-ins count in the reports.
+
+## Urdu
+
+Every screen, error and email is in English and Urdu, with a button at the top to switch. The choice is kept with the account, so emails follow it. What businesses write themselves, such as service names, stays as they typed it.
+
+The words are in `lib/i18n/ur.client.ts` and `lib/i18n/ur.server.ts`, with the English on the left and the Urdu on the right. Have someone who reads Urdu every day go through both before launch, above all the emergency notices for doctors, dentists and therapists. `npm test` fails if a phrase in the code has no Urdu.
+
+To add a language, add it to `LANGS` in `lib/i18n/core.ts`, make two files like the Urdu ones, load them in `lib/i18n/server.ts` and `components/speak.tsx`, and allow its code in the `users.lang` check with a new migration.
+
 ## The assistant
 
 Every business desk has an AI assistant. It answers from the live diary, the reports, reviews, and the documents the owner adds as text or PDF, and it names the document it used. It can prepare a booking, a move, a cancellation, time off, a review reply, a price change or a new document. Nothing is saved until a person reads the change and presses Confirm.
@@ -91,8 +107,8 @@ Point `enamel.yourdomain.com`, `mane.yourdomain.com` and the rest at the same se
 
 - Taking money. Customers pay at the visit, in the business's own currency. The plan prices in `lib/apps.ts` are examples, and only the admin can change a business's plan.
 - WhatsApp and SMS reminders. They need a Meta business account or an SMS provider.
-- Urdu screens. The assistant is told to answer in the language it's asked in, but the rest of the app is in English.
-- Tokens and a walk-in queue.
+- A text message when someone's turn is near. For now they watch the token page.
+- Any language besides English and Urdu.
 - Home visits.
 - Email needs a Resend key. Without one, messages wait in the `outbox` table.
 - Checking licence numbers. The admin sees the number and checks it by hand.
@@ -104,8 +120,10 @@ Point `enamel.yourdomain.com`, `mane.yourdomain.com` and the rest at the same se
 - `lib/apps.ts`: every app's name, words, colours, font and categories. Add a trade here.
 - `lib/slots.ts`, `lib/booking.ts`: which times are free, and who gets them.
 - `lib/assistant`: what the assistant is told, what it can do and how it searches documents. `lib/desk.ts` holds the actions it shares with the desk's own buttons.
+- `lib/line.ts`, `lib/queue.ts`: who is seen next, and the wait.
+- `lib/i18n`: the languages.
 - `components/finders`: the first screens.
 - `db`: SQL migrations, run in order.
 - `app/desk`, `app/(hub)/admin`: the business and admin sides.
 
-`npm test` runs the booking, desk and assistant tests, `npm run typecheck` checks types.
+`npm test` runs the booking, desk, queue, language and assistant tests, `npm run typecheck` checks types.

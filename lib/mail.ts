@@ -3,6 +3,8 @@ import { after } from "next/server";
 import { q } from "./db";
 import { dayLong, time, whereIs } from "./format";
 import type { BookingView } from "./data";
+import type { T } from "./i18n/core";
+import { mark } from "./i18n/core";
 
 export const baseUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 
@@ -41,23 +43,38 @@ export async function flushOutbox() {
   return sent;
 }
 
-const when = (b: BookingView) => `${dayLong(b.starts_at, b.timezone)} at ${time(b.starts_at, b.timezone)} (${b.city} time)`;
+const when = (b: BookingView, t: T) => t("{day} at {time} ({city} time)", { day: dayLong(b.starts_at, b.timezone, t.lang), time: time(b.starts_at, b.timezone), city: b.city });
+const what = (b: BookingView, t: T) => t("{service} with {who}", { service: b.service_name, who: b.staff_name });
 const link = (b: BookingView) => `${baseUrl()}/booking/${b.ref}`;
+const STATUS = { confirmed: mark("Your booking at {place} is confirmed"), declined: mark("Your booking at {place} couldn't be taken"), cancelled: mark("Your booking at {place} is cancelled") };
 
+// Each takes the reader's own language, which isn't always the language of whoever pressed the button.
 // What someone wrote in the note stays out of email: it can be medical.
 export const messages = {
-  booked: (b: BookingView) =>
+  booked: (b: BookingView, t: T) =>
     b.status === "pending"
-      ? { subject: `${b.business} has your request`, body: `You asked for ${b.service_name} with ${b.staff_name} on ${when(b)}.\n\n${b.business} will confirm shortly. We'll email you when they do.\n\n${link(b)}` }
-      : { subject: `Booked: ${b.business}, ${dayLong(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${whereIs(b)}\n\nChange or cancel: ${link(b)}` },
-  newAtDesk: (b: BookingView) => ({
-    subject: b.status === "pending" ? `To confirm: ${b.service_name}` : `New booking: ${b.service_name}`,
-    body: `${b.customer_name}, with ${b.staff_name}\n${when(b)}\n\nOpen the diary: ${baseUrl()}/desk/${b.slug}`,
+      ? {
+          subject: t("{place} has your request", { place: b.business }),
+          body: `${t("You asked for {service} with {who} on {when}.", { service: b.service_name, who: b.staff_name, when: when(b, t) })}\n\n${t("{place} will confirm shortly. We'll email you when they do.", { place: b.business })}\n\n${link(b)}`,
+        }
+      : {
+          subject: t("Booked: {place}, {day}", { place: b.business, day: dayLong(b.starts_at, b.timezone, t.lang) }),
+          body: `${what(b, t)}\n${when(b, t)}\n${whereIs(b)}\n\n${t("Change or cancel:")} ${link(b)}`,
+        },
+  newAtDesk: (b: BookingView, t: T) => ({
+    subject: b.status === "pending" ? t("To confirm: {service}", { service: b.service_name }) : t("New booking: {service}", { service: b.service_name }),
+    body: `${t("{customer}, with {who}", { customer: b.customer_name, who: b.staff_name })}\n${when(b, t)}\n\n${t("Open the diary:")} ${baseUrl()}/desk/${b.slug}`,
   }),
-  moved: (b: BookingView) => ({ subject: `Moved: ${b.business}`, body: `${b.service_name} with ${b.staff_name} is now ${when(b)}.\n\n${link(b)}` }),
-  status: (b: BookingView) => {
-    const line = { confirmed: "is confirmed", declined: "couldn't be taken", cancelled: "is cancelled" }[b.status as "confirmed"];
-    return line ? { subject: `Your booking at ${b.business} ${line}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n\n${link(b)}` } : null;
+  moved: (b: BookingView, t: T) => ({
+    subject: t("Moved: {place}", { place: b.business }),
+    body: `${t("{service} with {who} is now {when}.", { service: b.service_name, who: b.staff_name, when: when(b, t) })}\n\n${link(b)}`,
+  }),
+  status: (b: BookingView, t: T) => {
+    const line = STATUS[b.status as "confirmed"];
+    return line ? { subject: t(line, { place: b.business }), body: `${what(b, t)}\n${when(b, t)}\n\n${link(b)}` } : null;
   },
-  reminder: (b: BookingView) => ({ subject: `Coming up: ${b.business}, ${time(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${whereIs(b)}\n\n${link(b)}` }),
+  reminder: (b: BookingView, t: T) => ({
+    subject: t("Coming up: {place}, {time}", { place: b.business, time: time(b.starts_at, b.timezone) }),
+    body: `${what(b, t)}\n${when(b, t)}\n${whereIs(b)}\n\n${link(b)}`,
+  }),
 };

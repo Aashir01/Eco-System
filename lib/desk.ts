@@ -4,12 +4,14 @@ import { createBooking, moveBooking, nextSteps } from "./booking";
 import { bookingByRef, type BookingView } from "./data";
 import { db, one, q } from "./db";
 import { FormError, isUuid } from "./form";
+import { mark } from "./i18n/core";
+import { tFor } from "./i18n/server";
 import { mail, messages } from "./mail";
 import type { Business, Service, Status } from "./types";
 
 /** What the desk can do. The forms and the assistant both go through here, so the same checks apply to each. */
 
-const CHANGED = "That booking has changed. Refresh and look again.";
+const CHANGED = mark("That booking has changed. Refresh and look again.");
 
 export async function deskBooking(biz: Business, ref: string): Promise<BookingView> {
   const b = await bookingByRef(ref);
@@ -32,7 +34,7 @@ export async function changeStatus(biz: Business, ref: string, to: Status) {
   checkStep(b, to);
   if (!(await one("update bookings set status = $2 where id = $1 and status = $3 returning id", [b.id, to, b.status]))) throw new FormError(CHANGED);
   const view = (await bookingByRef(b.ref))!;
-  const m = messages.status(view);
+  const m = messages.status(view, tFor(view.customer_lang));
   if (m) await mail(view.customer_email, m.subject, m.body);
   return view;
 }
@@ -41,7 +43,7 @@ export async function moveAtDesk(biz: Business, ref: string, start: number, staf
   const b = await deskBooking(biz, ref);
   await moveBooking(await db(), { booking: b, biz, service: await deskService(biz, b.service_id), start, staffId, desk: true });
   const view = (await bookingByRef(b.ref))!;
-  const m = messages.moved(view);
+  const m = messages.moved(view, tFor(view.customer_lang));
   await mail(view.customer_email, m.subject, m.body);
   return view;
 }
@@ -82,7 +84,7 @@ export async function replyTo(biz: Business, reviewId: string, reply: string) {
 }
 
 export type Report = {
-  total: { visits: number; income: number; missed: number; lost: number; cancelled: number; booked: number; online: number };
+  total: { visits: number; income: number; missed: number; lost: number; cancelled: number; booked: number; online: number; walkins: number };
   staff: { name: string; visits: number; income: number; missed: number }[];
   services: { name: string; visits: number; income: number }[];
 };
@@ -100,7 +102,7 @@ export async function report(biz: Business, from: string, to: string): Promise<R
       `select ${sums}, coalesce(sum(k.price_cents) filter (where k.status = 'no_show'), 0)::float8 as lost,
          count(*) filter (where k.status in ('cancelled', 'declined'))::int as cancelled,
          count(*) filter (where k.status in ('pending', 'confirmed') and k.ends_at >= now())::int as booked,
-         count(*) filter (where k.source = 'online')::int as online from bookings k ${where}`, span),
+         count(*) filter (where k.source = 'online')::int as online, count(*) filter (where k.source = 'walkin')::int as walkins from bookings k ${where}`, span),
     q<Report["staff"][number]>(`select s.name, ${sums} from bookings k join staff s on s.id = k.staff_id ${where} group by s.id, s.name order by income desc, s.name`, span),
     q<Report["services"][number]>(`select k.service_name as name, ${sums} from bookings k ${where} group by k.service_name having count(*) filter (where ${DONE}) > 0 order by income desc, name limit 20`, span),
   ]);

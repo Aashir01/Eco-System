@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { mark } from "../i18n/core";
 
 export const MODEL = "claude-opus-5-6";
 
@@ -16,7 +17,7 @@ export const claude = () => (shared ??= new Anthropic({ maxRetries: 2, timeout: 
 
 /** What to tell the person when the model service fails. The real error goes to the server log. */
 export function sorry(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "The assistant's key isn't working. Let Kilter support know.";
-  if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && Number(e.status) >= 500)) return "The assistant is busy right now. Try again in a minute.";
-  return "Something went wrong and the answer was lost. Try again.";
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return mark("The assistant's key isn't working. Let Kilter support know.");
+  if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && Number(e.status) >= 500)) return mark("The assistant is busy right now. Try again in a minute.");
+  return mark("Something went wrong and the answer was lost. Try again.");
 }

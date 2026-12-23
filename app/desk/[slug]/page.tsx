@@ -7,13 +7,17 @@ import { requireBusiness } from "@/lib/auth";
 import { nextSteps, staffFor } from "@/lib/booking";
 import { bookingsAt, pendingAt, type BookingView } from "@/lib/data";
 import { db, q } from "@/lib/db";
-import { clock, dayShort, money, plural, STATUS_LABEL, time } from "@/lib/format";
+import { clock, dayLong, dayShort, money, STATUS_LABEL, time } from "@/lib/format";
 import { isDate } from "@/lib/slots";
 import type { Staff } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
+import { rich, Phone } from "@/components/rich";
+import { plural } from "@/lib/i18n/core";
 
 const PX = 1.5; // per minute
 
 export default async function Diary({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ date?: string; b?: string; welcome?: string }> }) {
+  const t = await getT();
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const { biz, role } = await requireBusiness(slug);
   const zone = biz.timezone;
@@ -44,31 +48,31 @@ export default async function Diary({ params, searchParams }: { params: Promise<
   const to = (n: number) => `${at}?date=${day.plus({ days: n }).toISODate()}`;
   return (
     <>
-      {sp.welcome && <p className="notice">Your desk is open. Next, add the rest of your <Link href={`${at}/services`}>services</Link> and check your <Link href={`${at}/team`}>hours</Link>.</p>}
+      {sp.welcome && <p className="notice">{rich(t, "Your desk is open. Next, add the rest of your <a>services</a> and check your <b>hours</b>.", { a: (w) => <Link href={`${at}/services`}>{w}</Link>, b: (w) => <Link href={`${at}/team`}>{w}</Link> })}</p>}
       {waiting.length > 0 && (
-        <section className="waiting"><h2>{plural(waiting.length, "request")} waiting for you</h2>
-          <ul>{waiting.slice(0, 5).map((b) => <li key={b.id}><Link href={`${at}?date=${DateTime.fromJSDate(b.starts_at, { zone }).toISODate()}&b=${b.ref}`}><b>{b.customer_name}</b>, {b.service_name}</Link><span>{dayShort(b.starts_at, zone)}, {time(b.starts_at, zone)}</span><span className="row"><ActButton act={setStatus.bind(null, slug, b.ref, "confirmed")} label="Accept" tone="btn" /><ActButton act={setStatus.bind(null, slug, b.ref, "declined")} label="Decline" sure="Tell them no?" /></span></li>)}</ul>
-          {waiting.length > 5 && <p className="soft">And {waiting.length - 5} more after these.</p>}
+        <section className="waiting"><h2>{plural(t, waiting.length, "{n} request waiting for you", "{n} requests waiting for you")}</h2>
+          <ul>{waiting.slice(0, 5).map((b) => <li key={b.id}><Link href={`${at}?date=${DateTime.fromJSDate(b.starts_at, { zone }).toISODate()}&b=${b.ref}`}><b><bdi>{b.customer_name}</bdi></b>{t(", ")}<bdi>{b.service_name}</bdi></Link><span>{dayShort(b.starts_at, zone, t.lang)}{t(", ")}{time(b.starts_at, zone)}</span><span className="row"><ActButton act={setStatus.bind(null, slug, b.ref, "confirmed")} label={t("Accept")} tone="btn" /><ActButton act={setStatus.bind(null, slug, b.ref, "declined")} label={t("Decline")} sure={t("Tell them no?")} /></span></li>)}</ul>
+          {waiting.length > 5 && <p className="soft">{t("And {n} more after these.", { n: waiting.length - 5 })}</p>}
         </section>
       )}
       <div className="diary-head">
-        <h2>{day.setLocale("en-GB").toFormat("cccc d LLLL")}</h2>
-        <p className="soft">{plural(shown.length, "booking")}{role === "owner" && `, worth ${money(takings, biz.currency)}`}</p>
-        <nav className="row" aria-label="Change day"><Link className="step" href={to(-1)} aria-label="Day before">‹</Link>{iso !== today.toISODate() && <Link className="btn btn-quiet" href={at}>Today</Link>}<Link className="step" href={to(1)} aria-label="Day after">›</Link></nav>
+        <h2>{dayLong(day.toMillis(), zone, t.lang)}</h2>
+        <p className="soft">{plural(t, shown.length, "{n} booking", "{n} bookings")}{role === "owner" && t(", worth {money}", { money: money(takings, biz.currency) })}</p>
+        <nav className="row" aria-label={t("Change day")}><Link className="step" href={to(-1)} aria-label={t("Day before")}>‹</Link>{iso !== today.toISODate() && <Link className="btn btn-quiet" href={at}>{t("Today")}</Link>}<Link className="step" href={to(1)} aria-label={t("Day after")}>›</Link></nav>
       </div>
       {picked && (
-        <aside className="picked" aria-label="Selected booking">
-          <div className="page-head"><h3>{picked.customer_name}</h3><Link href={`${at}?date=${iso}`} scroll={false}>Close</Link></div>
-          <p><b>{picked.service_name}</b> with {picked.staff_name}, {time(picked.starts_at, zone)} to {time(picked.ends_at, zone)}, {money(picked.price_cents, picked.currency)}</p>
-          {picked.note && <p className="picked-note">{picked.note}</p>}
-          <p className="soft">{STATUS_LABEL[picked.status]}. {picked.source === "desk" ? "Added at the desk." : "Booked online."} {picked.customer_phone && <a href={`tel:${picked.customer_phone.replace(/[^\d+]/g, "")}`}>{picked.customer_phone}</a>} {picked.customer_email && <a href={`mailto:${picked.customer_email}`}>{picked.customer_email}</a>}</p>
-          <div className="row">{nextSteps(picked).map((n, i) => <ActButton key={n.to} act={setStatus.bind(null, slug, picked.ref, n.to)} label={n.label} tone={i ? "btn btn-quiet" : "btn"} sure={["cancelled", "declined", "no_show"].includes(n.to) ? "Are you sure?" : undefined} />)}
+        <aside className="picked" aria-label={t("Selected booking")}>
+          <div className="page-head"><h3><bdi>{picked.customer_name}</bdi></h3><Link href={`${at}?date=${iso}`} scroll={false}>{t("Close")}</Link></div>
+          <p>{rich(t, "<b>{service}</b> with {who}, {a} to {b}, {money}", { b: (w) => <b>{w}</b> }, { service: picked.service_name, who: picked.staff_name, a: time(picked.starts_at, zone), b: time(picked.ends_at, zone), money: money(picked.price_cents, picked.currency) })}</p>
+          {picked.note && <p className="picked-note"><bdi>{picked.note}</bdi></p>}
+          <p className="soft">{t(STATUS_LABEL[picked.status])}{t(". ")}{picked.source === "walkin" ? t("Walked in.") : picked.source === "desk" ? t("Added at the desk.") : t("Booked online.")} {picked.customer_phone && <Phone n={picked.customer_phone} />} {picked.customer_email && <a href={`mailto:${picked.customer_email}`} dir="ltr">{picked.customer_email}</a>}</p>
+          <div className="row">{nextSteps(picked).map((n, i) => <ActButton key={n.to} act={setStatus.bind(null, slug, picked.ref, n.to)} label={t(n.label)} tone={i ? "btn btn-quiet" : "btn"} sure={["cancelled", "declined", "no_show"].includes(n.to) ? t("Are you sure?") : undefined} />)}
             {canMove && <MoveBooking key={`${picked.ref}${+picked.starts_at}`} refCode={picked.ref} service={picked.service_id} zone={zone} city={biz.city} current={movers.some((m) => m.id === picked.staff_id) ? picked.staff_id : movers[0]?.id} staff={movers.map(({ id, name }) => ({ id, name }))} action={deskMove.bind(null, slug, picked.ref)} />}</div>
         </aside>
       )}
       <div className="scroll">
         <div className="diary" style={{ "--cols": columns.length, "--h": `${(close - open) * PX}px`, "--hour": `${60 * PX}px` } as React.CSSProperties}>
-          <div className="diary-names"><span />{columns.map((s) => <b key={s.id}>{s.name}</b>)}</div>
+          <div className="diary-names"><span />{columns.map((s) => <b key={s.id}><bdi>{s.name}</bdi></b>)}</div>
           <div className="diary-body">
             <div className="diary-hours">{Array.from({ length: (close - open) / 60 }, (_, i) => <span key={i}>{clock(open + i * 60)}</span>)}</div>
             {columns.map((s) => {
@@ -76,12 +80,12 @@ export default async function Diary({ params, searchParams }: { params: Promise<
               return (
                 <div key={s.id} className="lane">
                   {!away && hours.filter((h) => h.staff_id === s.id).map((h) => <span key={h.start_min} className="shift" style={{ top: (h.start_min - open) * PX, height: (h.end_min - h.start_min) * PX }} />)}
-                  {away && <p className="away">{away.reason || "Away"}</p>}
+                  {away && <p className="away">{away.reason || t("Away")}</p>}
                   {iso === today.toISODate() && nowMin > open && nowMin < close && <span className="now" style={{ top: (nowMin - open) * PX }} />}
                   {shown.filter((b) => b.staff_id === s.id).map((b) => (
                     <Link key={b.id} scroll={false} href={`${at}?date=${iso}&b=${b.ref}`} className={`block block-${b.status}`} aria-current={b.ref === sp.b || undefined}
                       style={{ top: (min(b.starts_at) - open) * PX, height: Math.max(22, ((+b.ends_at - +b.starts_at) / 60_000) * PX - 2) }}>
-                      <b>{time(b.starts_at, zone)} {b.customer_name}</b><span>{b.service_name}</span>
+                      <b>{time(b.starts_at, zone)} <bdi>{b.customer_name}</bdi></b><span><bdi>{b.service_name}</bdi></span>
                     </Link>
                   ))}
                 </div>

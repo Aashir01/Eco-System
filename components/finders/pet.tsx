@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import { Chips, FinderBar } from "./shared";
+import { mark } from "@/lib/i18n/core";
+import { useT } from "../i18n";
 
-const KINDS = [{ key: "dog", label: "Dog" }, { key: "cat", label: "Cat" }, { key: "rabbit", label: "Rabbit" }, { key: "bird", label: "Bird" }] as const;
+const KINDS = [{ key: "dog", label: mark("Dog") }, { key: "cat", label: mark("Cat") }, { key: "rabbit", label: mark("Rabbit") }, { key: "bird", label: mark("Bird") }] as const;
 type Kind = (typeof KINDS)[number]["key"];
 const WHY = [
-  { key: "unwell", label: "Not well" }, { key: "vaccination", label: "Boosters" }, { key: "checkup", label: "Check-up" }, { key: "teeth", label: "Teeth" }, { key: "grooming", label: "Needs a wash" },
+  { key: "unwell", label: mark("Not well") }, { key: "vaccination", label: mark("Boosters") }, { key: "checkup", label: mark("Check-up") }, { key: "teeth", label: mark("Teeth") }, { key: "grooming", label: mark("Needs a wash") },
 ] as const;
 
 const Eyes = ({ y = 250, dx = 56, r = 15 }) => <g className="pet-ink"><circle cx={280 - dx} cy={y} r={r} /><circle cx={280 + dx} cy={y} r={r} /></g>;
@@ -49,6 +51,7 @@ const FACE: Record<Kind, React.ReactNode> = {
 };
 
 export function PetFinder() {
+  const t = useT();
   const [kind, setKind] = useState<Kind>("dog");
   const [name, setName] = useState("Biscuit");
   const [why, setWhy] = useState<(typeof WHY)[number]["key"]>("unwell");
@@ -56,18 +59,18 @@ export function PetFinder() {
   const w = WHY.find((x) => x.key === why)!;
   return (
     <div className="finder finder-split">
-      <svg viewBox="40 0 480 560" className="finder-art" role="img" aria-label={`A ${kind}${name ? ` with ${name} on the collar tag` : ""}`}>
+      <svg viewBox="40 0 480 560" className="finder-art" role="img" aria-label={name ? t("{animal} with {name} on the collar tag", { animal: t(KINDS.find((k) => k.key === kind)!.label), name }) : t(KINDS.find((k) => k.key === kind)!.label)}>
         {FACE[kind]}
         <path d="M168 396C230 436 330 436 392 396L398 432C330 474 230 474 162 432Z" className="pet-collar" />
         <circle cx="280" cy="500" r="54" className="pet-tag" /><circle cx="280" cy="458" r="6" className="pet-ink" />
         <text x="280" y="510" textAnchor="middle" className="pet-name" textLength={name.length > 7 ? 92 : undefined} lengthAdjust="spacingAndGlyphs" fontSize={name.length > 7 ? 20 : 26}>{name}</text>
       </svg>
       <div className="finder-controls">
-        <Chips label="Who's coming in?" options={KINDS} value={kind} onPick={setKind} />
-        <label className="field"><span>Their name</span><input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
-        <Chips label="What for?" options={WHY} value={why} onPick={setWhy} />
+        <Chips label={t("Who's coming in?")} options={KINDS} value={kind} onPick={setKind} />
+        <label className="field"><span>{t("Their name")}</span><input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+        <Chips label={t("What for?")} options={WHY} value={why} onPick={setWhy} />
       </div>
-      <FinderBar app="heel" category={exotic && why !== "grooming" ? "exotic" : why} note={`${name || "Our pet"}, ${kind}: ${w.label.toLowerCase()}`} cta="Find a vet" empty="" />
+      <FinderBar app="heel" category={exotic && why !== "grooming" ? "exotic" : why} note={`${name || t("Our pet")}${t(", ")}${t(KINDS.find((k) => k.key === kind)!.label).toLowerCase()}: ${t(w.label).toLowerCase()}`} cta={t("Find a vet")} empty="" />
     </div>
   );
 }
