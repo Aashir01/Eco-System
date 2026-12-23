@@ -145,11 +145,14 @@ export function cssVars(p: Palette, font?: string) {
   } as React.CSSProperties;
 }
 
-/** Monthly prices are examples. Change them before you sell. `seats` is enforced when a team grows. */
+/**
+ * Monthly prices are examples in whole rupees and dollars. Change them before you sell. Other currencies are converted
+ * from the dollar price; add a currency here to set its own. `seats` is enforced when a team grows.
+ */
 export const PLANS = {
-  solo: { name: "Solo", price: 0, seats: 1, blurb: "One person, one calendar" },
-  team: { name: "Team", price: 29, seats: 8, blurb: "Up to eight calendars" },
-  house: { name: "House", price: 79, seats: 100, blurb: "Bigger teams, up to 100" },
+  solo: { name: "Solo", prices: { PKR: 0, USD: 0 }, seats: 1, blurb: "One person, one calendar" },
+  team: { name: "Team", prices: { PKR: 4500, USD: 29 }, seats: 8, blurb: "Up to eight calendars" },
+  house: { name: "House", prices: { PKR: 12000, USD: 79 }, seats: 100, blurb: "Bigger teams, up to 100" },
 } as const;
 export type PlanKey = keyof typeof PLANS;
 export const isPlan = (k: unknown): k is PlanKey => typeof k === "string" && Object.hasOwn(PLANS, k);

@@ -4,19 +4,22 @@ import { notFound } from "next/navigation";
 import { cancel, move, review } from "@/app/actions/booking";
 import { Level } from "@/components/level";
 import { MoveBooking } from "@/components/move";
+import { Charge } from "@/components/price";
 import { Footer, Header, Theme } from "@/components/shell";
 import { ActButton, ActionForm, RatingInput } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { canChange, canReview, changeDeadline } from "@/lib/booking";
 import { bookingByRef } from "@/lib/data";
-import { dayLong, dayShort, money, time } from "@/lib/format";
+import { dayLong, dayShort, time } from "@/lib/format";
+import { only } from "@/lib/currency";
+import { currencyView } from "@/lib/rates";
 
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ new?: string; moved?: string }> }) {
   const { ref } = await params;
   const user = await requireUser(`/booking/${ref}`);
-  const [b, sp] = await Promise.all([bookingByRef(ref), searchParams]);
+  const [b, sp, view] = await Promise.all([bookingByRef(ref), searchParams, currencyView()]);
   if (!b || b.customer_id !== user.id) notFound();
   const live = b.status === "pending" || b.status === "confirmed";
   const ahead = live && +b.starts_at > Date.now();
@@ -34,7 +37,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <dl>
             <div><dt>For</dt><dd>{b.service_name}</dd></div><div><dt>With</dt><dd>{b.staff_name}</dd></div>
             <div><dt>At</dt><dd><Link href={`/${b.app}/${b.slug}`}>{b.business}</Link><br />{b.address}, {b.city}</dd></div>
-            <div><dt>Pay there</dt><dd>{b.price_cents ? money(b.price_cents, b.currency) : "Free"}</dd></div>
+            <div><dt>Pay there</dt><dd><Charge cents={b.price_cents} currency={b.currency} view={only(view, b.currency)} /></dd></div>
             {b.note && <div><dt>Your note</dt><dd>{b.note}</dd></div>}
             <div><dt>Reference</dt><dd>{b.ref}</dd></div>
           </dl>

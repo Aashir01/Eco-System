@@ -15,6 +15,6 @@ export default async function NewBooking({ params, searchParams }: { params: Pro
   ]);
   if (!services.length) return <EmptyNote title="Add a service first"><p>Bookings need a service and someone who offers it.</p></EmptyNote>;
   const at = Number(sp.at);
-  return <BookingFlow desk app={biz.app} biz={{ slug, name: biz.name, timezone: biz.timezone, city: biz.city, currency: biz.currency, auto_confirm: true, cancel_hours: 0 }} services={services} staff={staff.map(({ id, name, title }) => ({ id, name, title }))}
+  return <BookingFlow desk app={biz.app} view={{ code: biz.currency, rates: {}, asOf: "" }} biz={{ slug, name: biz.name, timezone: biz.timezone, city: biz.city, currency: biz.currency, auto_confirm: true, cancel_hours: 0 }} services={services} staff={staff.map(({ id, name, title }) => ({ id, name, title }))}
     noteLabel="Note (optional)" action={deskBook.bind(null, slug)} start={{ service: sp.service, staff: sp.staff, at: at > Date.now() ? at : undefined }} />;
 }

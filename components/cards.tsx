@@ -1,14 +1,16 @@
 import Link from "next/link";
+import type { View } from "@/lib/currency";
 import type { Listing } from "@/lib/data";
-import { dayShort, isoDay, money, plural, time } from "@/lib/format";
+import { dayShort, isoDay, plural, time } from "@/lib/format";
 import { Plate, Stars } from "./art";
+import { Price } from "./price";
 
 export function nextLabel(ms: number, zone: string) {
   const today = isoDay(Date.now(), zone), tomorrow = isoDay(Date.now() + 864e5, zone), day = isoDay(ms, zone);
   return `${day === today ? "Today" : day === tomorrow ? "Tomorrow" : dayShort(ms, zone)}, ${time(ms, zone)}`;
 }
 
-export function BizCard({ b, category }: { b: Listing; category?: string }) {
+export function BizCard({ b, view, category }: { b: Listing; view: View; category?: string }) {
   const extra = b.service_names.length - 2;
   return (
     <article className="card">
@@ -21,7 +23,7 @@ export function BizCard({ b, category }: { b: Listing; category?: string }) {
       </div>
       <p className="card-end">
         <span>{b.next ? <><span className="soft">Next free</span> <b>{nextLabel(b.next, b.timezone)}</b></> : <span className="soft">Full for the next week</span>}</span>
-        {b.from_cents !== null && <span>from <b>{money(b.from_cents, b.currency)}</b></span>}
+        {b.from_cents !== null && <span>from <b><Price cents={b.from_cents} currency={b.currency} view={view} /></b></span>}
       </p>
     </article>
   );

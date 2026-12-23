@@ -2,23 +2,25 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AppKey } from "@/lib/apps";
+import type { View } from "@/lib/currency";
 import { dayLong, duration, money, time } from "@/lib/format";
 import type { FormState } from "@/lib/form";
 import { intakeKey } from "./finders/shared";
 import { Level } from "./level";
+import { Charge, Price } from "./price";
 import { SlotPicker } from "./slot-picker";
 import { ActionForm } from "./ui";
 
 export type FlowService = { id: string; name: string; description: string; category: string; duration_min: number; price_cents: number; staff: string[] };
 type Props = {
-  app: AppKey; biz: { slug: string; name: string; timezone: string; city: string; currency: string; auto_confirm: boolean; cancel_hours: number };
+  app: AppKey; view: View; biz: { slug: string; name: string; timezone: string; city: string; currency: string; auto_confirm: boolean; cancel_hours: number };
   services: FlowService[]; staff: { id: string; name: string; title: string }[];
   start: { service?: string; staff?: string; at?: number; category?: string; date?: string };
   noteLabel: string; action: (prev: FormState, fd: FormData) => Promise<FormState>;
   me?: { name: string; phone: string } | null; desk?: boolean;
 };
 
-export function BookingFlow({ app, biz, services, staff, start, noteLabel, action, me, desk }: Props) {
+export function BookingFlow({ app, view, biz, services, staff, start, noteLabel, action, me, desk }: Props) {
   const inCategory = services.filter((s) => s.category === start.category);
   const [service, setService] = useState(services.find((s) => s.id === start.service)?.id ?? (inCategory.length === 1 ? inCategory[0].id : null));
   const [person, setPerson] = useState(staff.some((s) => s.id === start.staff) ? start.staff! : "");
@@ -48,7 +50,7 @@ export function BookingFlow({ app, biz, services, staff, start, noteLabel, actio
             {sorted.map((s) => (
               <button key={s.id} type="button" className="option" aria-pressed={s.id === service} onClick={() => { setService(s.id); setAt(null); if (person && !s.staff.includes(person)) setPerson(""); }}>
                 <span><b>{s.name}</b><small>{s.description}</small></span>
-                <span className="option-end"><b>{s.price_cents ? money(s.price_cents, biz.currency) : "Free"}</b><small>{duration(s.duration_min)}</small></span>
+                <span className="option-end"><b><Price cents={s.price_cents} currency={biz.currency} view={view} /></b><small>{view.code !== biz.currency && s.price_cents > 0 && `${money(s.price_cents, biz.currency)}, `}{duration(s.duration_min)}</small></span>
               </button>
             ))}
           </div>
@@ -89,7 +91,7 @@ export function BookingFlow({ app, biz, services, staff, start, noteLabel, actio
           <div><dt>For</dt><dd>{sv?.name ?? "Pick a service"}</dd></div>
           <div><dt>With</dt><dd>{who?.name ?? "Anyone free"}</dd></div>
           <div><dt>When</dt><dd>{at ? <>{dayLong(at, biz.timezone)}<br />{time(at, biz.timezone)}</> : "Pick a time"}</dd></div>
-          {sv && <div><dt>Pay there</dt><dd>{sv.price_cents ? money(sv.price_cents, biz.currency) : "Free"}</dd></div>}
+          {sv && <div><dt>Pay there</dt><dd><Charge cents={sv.price_cents} currency={biz.currency} view={view} /></dd></div>}
         </dl>
         {!desk && <p className="soft small">{biz.auto_confirm ? "Confirmed straight away." : "They'll confirm by email."} {biz.cancel_hours ? `Free to change until ${biz.cancel_hours} hours before.` : "Free to change until it starts."}</p>}
       </aside>

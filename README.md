@@ -24,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. With no database set up, the app runs Postgres inside its own process and loads 48 made-up businesses in London, New York and Dubai. Delete `.data` to start over.
+Open http://localhost:3000. With no database set up, the app runs Postgres inside its own process and loads 48 made-up businesses, most of them in Lahore, Karachi and Islamabad, plus Dubai and London so you can see converted prices. Delete `.data` to start over.
 
 The sign-in page has buttons that fill in three demo logins (customer, business owner, platform admin). The password is `kilter-demo`.
 
@@ -35,6 +35,16 @@ Customers can search by city, service, price and next free time, book, move, can
 Businesses get a day diary for the whole team, phone and walk-in bookings, requests to accept or decline, services with prices and clean-up time, split shifts, time off, review replies and booking rules.
 
 The platform admin approves new listings, suspends them and sets plans.
+
+## Currencies
+
+Prices show in Pakistani rupees unless the visitor picks another currency from the menu at the top. There are 20 to choose from, listed in launch order in `lib/currency.ts`.
+
+Each business sets its prices in the currency it charges, and that amount never changes with the exchange rate. When a visitor looks at it in another currency the page says "about", and the booking shows both.
+
+Rates come from [currency-api](https://github.com/fawazahmed0/exchange-api), which is free and needs no key. The app asks for new ones twice a day and keeps the old ones if the feed is down. Set `RATES_URL` to use another feed with the same layout.
+
+Plan prices are set by hand for rupees and dollars in `lib/apps.ts`. The rest are converted from dollars.
 
 ## Put it online
 
@@ -51,7 +61,7 @@ Point `enamel.yourdomain.com`, `mane.yourdomain.com` and the rest at the same se
 
 ## Not built yet
 
-- Taking money. Customers pay at the visit. The plan prices in `lib/apps.ts` are examples, and only the admin can change a business's plan.
+- Taking money. Customers pay at the visit, in the business's own currency. The plan prices in `lib/apps.ts` are examples, and only the admin can change a business's plan.
 - Photos. Each business gets artwork drawn from its name.
 - Email needs a Resend key. Without one, messages wait in the `outbox` table.
 - Checking licence numbers. The admin sees the number and checks it by hand.

@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { BizCard, EmptyNote } from "@/components/cards";
 import { Header } from "@/components/shell";
 import { APPS, isApp } from "@/lib/apps";
+import { only } from "@/lib/currency";
 import { cities, search, SEARCH_LIMIT, type Sort } from "@/lib/data";
 import { plural } from "@/lib/format";
+import { currencyView } from "@/lib/rates";
 
 type P = { params: Promise<{ app: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -23,7 +25,8 @@ export default async function Find({ params, searchParams }: P) {
   const category = a.categories.find((c) => c.key === get("category"));
   const within = ({ "1": 1, "3": 3, "7": 7 } as Record<string, number>)[get("within") ?? ""];
   const sort = (["soonest", "rating", "price"] as const).find((s) => s === get("sort")) ?? ("soonest" as Sort);
-  const [list, towns] = await Promise.all([search({ app, category: category?.key, city: get("city"), text: get("q"), within, sort }), cities(app)]);
+  const view = await currencyView();
+  const [list, towns] = await Promise.all([search({ app, category: category?.key, city: get("city"), text: get("q"), within, sort, rates: view.rates }), cities(app)]);
   return (
     <>
       <div className="find-head">
@@ -44,7 +47,7 @@ export default async function Find({ params, searchParams }: P) {
         {list.length ? (
           <>
             <p className="soft">{list.length === SEARCH_LIMIT ? `The first ${SEARCH_LIMIT} matches. Pick a city to narrow it down.` : plural(list.length, "match", "matches")}</p>
-            <div className="cards">{list.map((b) => <BizCard key={b.id} b={b} category={category?.key} />)}</div>
+            <div className="cards">{list.map((b) => <BizCard key={b.id} b={b} view={only(view, b.currency)} category={category?.key} />)}</div>
           </>
         ) : <EmptyNote title="No match yet"><p>Try another city or a wider time.</p><p><Link className="btn" href={`/${app}/find`}>Clear the filters</Link></p></EmptyNote>}
       </section>

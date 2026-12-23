@@ -95,21 +95,24 @@ const SERVICES: Record<AppKey, Svc[]> = {
   ],
 };
 
+const PK = { country: "Pakistan", timezone: "Asia/Karachi", currency: "PKR", rate: 40, step: 50 };
 const CITIES = [
-  { city: "London", country: "United Kingdom", timezone: "Europe/London", currency: "GBP", rate: 0.85, phone: "+44 20 7946 0", streets: ["Lamb's Conduit Street", "Exmouth Market", "Bellenden Road", "Church Street", "Columbia Road"] },
-  { city: "New York", country: "United States", timezone: "America/New_York", currency: "USD", rate: 1.35, phone: "+1 212 555 0", streets: ["Orchard Street", "Bedford Avenue", "Amsterdam Avenue", "Court Street", "Vanderbilt Avenue"] },
-  { city: "Dubai", country: "United Arab Emirates", timezone: "Asia/Dubai", currency: "AED", rate: 4.2, phone: "+971 4 555 0", streets: ["Al Wasl Road", "Jumeirah Beach Road", "Al Khail Road", "Marina Walk", "Al Quoz 1st Street"] },
+  { ...PK, city: "Lahore", phone: "+92 42 0000 0", streets: ["MM Alam Road", "Main Boulevard, Gulberg", "Ghalib Road", "Y Block, DHA Phase 3", "Model Town Link Road"] },
+  { ...PK, city: "Karachi", phone: "+92 21 0000 0", streets: ["Khayaban-e-Shahbaz", "Zamzama Boulevard", "Tariq Road", "Sindhi Muslim Society", "Block 5, Clifton"] },
+  { ...PK, city: "Islamabad", phone: "+92 51 0000 0", streets: ["F-7 Markaz", "Jinnah Avenue", "F-10 Markaz", "Kohsar Market", "G-11 Markaz"] },
+  { city: "Dubai", country: "United Arab Emirates", timezone: "Asia/Dubai", currency: "AED", rate: 4.2, step: 5, phone: "+971 4 555 0", streets: ["Al Wasl Road", "Jumeirah Beach Road", "Al Khail Road", "Marina Walk", "Al Quoz 1st Street"] },
+  { city: "London", country: "United Kingdom", timezone: "Europe/London", currency: "GBP", rate: 0.85, step: 5, phone: "+44 20 7946 0", streets: ["Lamb's Conduit Street", "Exmouth Market", "Bellenden Road", "Church Street", "Columbia Road"] },
 ];
+const CITY_OF = [0, 0, 1, 2, 3, 4]; // each app's six places: two in Lahore, then one in each other city
 
-// Two per city, in the order of CITIES.
 const PLACES: Record<AppKey, [name: string, tagline: string][]> = {
-  enamel: [["Bright Street Dental", "Straight talk, gentle hands"], ["Quarry & Pearl", "Cosmetic work that nobody can spot"], ["Molar Bear", "Family dentistry with a sense of humour"], ["Second Avenue Teeth", "Open late, because toothache is"], ["Mina Dental House", "Four chairs and good coffee"], ["White Dune Dentistry", "Implants and straightening"]],
-  rounds: [["Fernhill Clinic", "Same-day GPs and visiting specialists"], ["The Hartley Rooms", "Heart, skin and digestive specialists"], ["Union Square Medical", "Doctors who read your notes first"], ["Parkline Health", "General practice and women's health"], ["Creekside Medical", "Family doctors, seven days a week"], ["Palm Specialist Centre", "Bones, eyes, ears and nerves"]],
-  mane: [["Olive & Oak Hair", "Lived-in colour, easy cuts"], ["Curl Department", "Curls, coils and nothing else"], ["Studio Halden", "Precision cutting on Orchard Street"], ["The Long Room", "Colour, extensions, big mirrors"], ["Saffron Salon", "Hair, nails and brows under one roof"], ["Maison Noor", "Bridal hair and make-up"]],
-  fade: [["Half Past Barbers", "Four chairs, no attitude"], ["North & Nape", "Fades done slowly"], ["Corner Chair", "Walk out better"], ["Borough Clippers", "Cuts, beards, box scores"], ["Kasr Barbers", "Hot towels, sharp lines"], ["The Marina Chair", "Early cuts before work"]],
-  steep: [["Still Water Rooms", "Six rooms below the street"], ["Fold", "Massage without the whale music"], ["Tenth Floor Bathhouse", "Heat, salt, quiet"], ["Slow Hands", "Deep tissue specialists"], ["Hammam Zayt", "Black soap and marble"], ["Low Tide Spa", "Treatments with the sea outside"]],
-  limber: [["Range Physio", "Backs, necks and desk workers"], ["The Joint Clinic", "Knees and hips, before and after surgery"], ["Full Extension", "Sports rehab with a proper gym"], ["Downtown Physical Therapy", "Hands-on treatment, one patient at a time"], ["Motion House", "Physio for runners and climbers"], ["Desert Physio", "After-surgery rehab"]],
-  unpack: [["The Green Door", "Anxiety, grief and big changes"], ["Two Chairs Practice", "Couples and family work"], ["Quiet Hours", "Evening sessions in Brooklyn"], ["Lantern Counselling", "Low mood, burnout, ADHD"], ["Harbour Therapy", "English, Arabic and Urdu"], ["Open Window", "Therapy for people who move a lot"]],
+  enamel: [["Bright Street Dental", "Straight talk, gentle hands"], ["Quarry & Pearl", "Cosmetic work that nobody can spot"], ["Molar Bear", "Family dentistry with a sense of humour"], ["Late Shift Dental", "Open late, because toothache is"], ["Mina Dental House", "Four chairs and good coffee"], ["Tin Sign Dentistry", "Implants and straightening"]],
+  rounds: [["Fernhill Clinic", "Same-day GPs and visiting specialists"], ["The Hartley Rooms", "Heart, skin and digestive specialists"], ["Harbourline Medical", "Doctors who read your notes first"], ["Parkline Health", "General practice and women's health"], ["Creekside Medical", "Family doctors, seven days a week"], ["Second Opinion", "Bones, eyes, ears and nerves"]],
+  mane: [["Olive & Oak Hair", "Lived-in colour, easy cuts"], ["Curl Department", "Curls, coils and nothing else"], ["Studio Halden", "Precision cutting, honest advice"], ["The Long Room", "Colour, extensions, big mirrors"], ["Saffron Salon", "Hair, nails and brows under one roof"], ["Maison Noor", "Bridal hair and make-up"]],
+  fade: [["Half Past Barbers", "Four chairs, no attitude"], ["North & Nape", "Fades done slowly"], ["Corner Chair", "Walk out better"], ["Third Man Barbers", "Cuts, beards, cricket on the screen"], ["Kasr Barbers", "Hot towels, sharp lines"], ["The Early Chair", "Cuts before work"]],
+  steep: [["Still Water Rooms", "Six rooms at the back of the garden"], ["Fold", "Massage without the whale music"], ["Tenth Floor Bathhouse", "Heat, salt, quiet"], ["Slow Hands", "Deep tissue specialists"], ["Hammam Zayt", "Black soap and marble"], ["Low Tide Spa", "Treatments by the river"]],
+  limber: [["Range Physio", "Backs, necks and desk workers"], ["The Joint Clinic", "Knees and hips, before and after surgery"], ["Full Extension", "Sports rehab with a proper gym"], ["One to One Physio", "Hands-on treatment, one patient at a time"], ["Motion House", "Physio for runners and climbers"], ["Second Wind Physio", "After-surgery rehab"]],
+  unpack: [["The Green Door", "Anxiety, grief and big changes"], ["Two Chairs Practice", "Couples and family work"], ["Quiet Hours", "Evening sessions in Urdu and English"], ["Lantern Counselling", "Low mood, burnout, ADHD"], ["Harbour Therapy", "English, Arabic and Urdu"], ["Open Window", "Therapy for people who move a lot"]],
   heel: [["Paw & Order", "Vets who sit on the floor"], ["Little Beasts", "Rabbits, birds and reptiles welcome"], ["Good Boy Veterinary", "Cats too, despite the name"], ["Tail End Grooming", "Washes, trims and nail clips"], ["Oasis Vets", "Open early to beat the heat"], ["The Pet Room", "Vaccines, teeth and travel papers"]],
 };
 
@@ -124,8 +127,8 @@ const TITLES: Record<AppKey, string[]> = {
   heel: ["Head vet", "Vet", "Groomer"],
 };
 
-const PEOPLE = "Amara Osei,Tom Whitlock,Leila Haddad,Priya Raman,Jonah Weiss,Sofia Marchetti,Kwame Boateng,Hana Suzuki,Daniel Reyes,Nadia Farouk,Ewan McKay,Ines Duarte,Omar Siddiqui,Grace Lin,Marta Kowalska,Yusuf Demir,Chloe Bennett,Ravi Menon,Zainab Bello,Luca Ferri,Anya Petrova,Miguel Santos,Freya Lund,Bilal Khan".split(",");
-const CUSTOMERS = "Rosa M.,Ben T.,Aisha K.,Callum D.,Mei W.,Jorge P.,Hannah S.,Tariq A.,Nell B.,Ivan R.,Dina F.,Pete L.".split(",");
+const PEOPLE = "Ayesha Rahman,Bilal Qureshi,Leila Haddad,Usman Sheikh,Maryam Javed,Sofia Marchetti,Danish Iqbal,Hina Baig,Daniel Reyes,Nadia Farouk,Kamran Aziz,Sadia Mirza,Omar Siddiqui,Grace Lin,Rabia Anwar,Yusuf Demir,Chloe Bennett,Asad Mehmood,Zainab Bello,Imran Butt,Anum Tariq,Fahad Nawaz,Mehwish Raza,Tom Whitlock".split(",");
+const CUSTOMERS = "Saad M.,Ben T.,Aisha K.,Hassan D.,Mei W.,Noor P.,Hannah S.,Tariq A.,Iqra B.,Waqas R.,Dina F.,Zoya L.".split(",");
 
 const REVIEWS: Record<AppKey, string[]> = {
   enamel: ["Explained every step before doing it. First filling I haven't dreaded.", "I'd marked the sore tooth when I booked and they went straight to it.", "On time, clear price, no upselling.", "My six-year-old asked when we're going back.", "Good work, though the waiting room was busy."],
@@ -160,9 +163,9 @@ export async function seed(db: Db): Promise<boolean> {
   let refs = 0;
   const ref = () => "K" + (100000 + refs++ * 7).toString(36).toUpperCase().padStart(5, "0");
 
-  const mkUser = (email: string, name: string, role = "member") => ({ id: id(), email, name, phone: "+44 20 7946 0100", password_hash, role });
-  const customer = mkUser("customer@kilter.demo", "Robin Ashe");
-  const owner = mkUser("owner@kilter.demo", "Amara Osei");
+  const mkUser = (email: string, name: string, role = "member") => ({ id: id(), email, name, phone: "+92 300 0000000", password_hash, role });
+  const customer = mkUser("customer@kilter.demo", "Sana Malik");
+  const owner = mkUser("owner@kilter.demo", PEOPLE[0]);
   const admin = mkUser("admin@kilter.demo", "Platform admin", "admin");
   const others = { ...mkUser("listings@kilter.demo", "Demo listings"), password_hash: await hashPassword(crypto.randomUUID()) };
 
@@ -174,12 +177,12 @@ export async function seed(db: Db): Promise<boolean> {
 
   APP_KEYS.forEach((app, a) => {
     PLACES[app].forEach(([name, tagline], i) => {
-      const c = CITIES[Math.floor(i / 2)];
-      const mine = i === 0; // the demo owner runs the first London business in each app
+      const c = CITIES[CITY_OF[i]];
+      const mine = i === 0; // the demo owner runs the first Lahore business in two of the apps
       const biz = {
         id: id(), app, slug: slugify(name), name, tagline,
         owner_id: mine && (app === "enamel" || app === "mane") ? owner.id : others.id,
-        about: `${tagline}. We're on ${c.streets[(a + i) % 5]}, a short walk from the station, and we keep a few same-day times free for people who can't wait.`,
+        about: `${tagline}. We're on ${c.streets[(a + i) % 5]}, with parking outside, and we keep a few same-day times free for people who can't wait.`,
         city: c.city, country: c.country, address: `${12 + ((a * 17 + i * 31) % 180)} ${c.streets[(a + i) % 5]}`,
         timezone: c.timezone, currency: c.currency, phone: c.phone + String(100 + a * 10 + i),
         licence: "DEMO-" + (1000 + a * 100 + i), status: "live", plan: "team", auto_confirm: i % 3 !== 2,
@@ -190,7 +193,7 @@ export async function seed(db: Db): Promise<boolean> {
       const skip = mine ? -1 : Math.floor(rand() * SERVICES[app].length);
       const services = SERVICES[app].filter((_, n) => n !== skip).map(([category, sname, description, min, buffer, price, rhythm], n) => ({
         id: id(), business_id: biz.id, category, name: sname, description, duration_min: min, buffer_min: buffer,
-        price_cents: Math.round((price * c.rate * (0.9 + rand() * 0.3)) / 5) * 500, rhythm_weeks: rhythm ?? null, sort: n,
+        price_cents: Math.round((price * c.rate * (0.9 + rand() * 0.3)) / c.step) * c.step * 100, rhythm_weeks: rhythm ?? null, sort: n,
       }));
       t.services.push(...services);
 
@@ -277,7 +280,7 @@ export async function seed(db: Db): Promise<boolean> {
 
   // Something for the admin to approve.
   t.businesses.push({
-    ...t.businesses[1], id: id(), slug: "harley-lane-dental", name: "Harley Lane Dental", tagline: "New practice, waiting for approval",
+    ...t.businesses[1], id: id(), slug: "new-leaf-dental", name: "New Leaf Dental", tagline: "New practice, waiting for approval",
     status: "pending", licence: "DEMO-9001", about: "Two dentists setting up on their own after ten years together.",
   });
 

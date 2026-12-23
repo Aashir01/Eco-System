@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Price } from "@/components/price";
 import { APPS, APP_KEYS, PLANS } from "@/lib/apps";
+import { only } from "@/lib/currency";
+import { currencyView } from "@/lib/rates";
 
 export const metadata: Metadata = { title: "For businesses", description: "Bookings, one diary for the team and no double bookings. Free for one person." };
 
-export default function Business() {
+export default async function Business() {
+  const view = only(await currencyView(), "USD");
   return (
     <>
       <section className="wrap biz-hero">
@@ -32,7 +36,7 @@ export default function Business() {
       <section className="wrap" id="plans">
         <h2>Plans</h2>
         <ul className="plans">
-          {Object.values(PLANS).map((p) => <li key={p.name}><h3>{p.name}</h3><p className="price">{p.price ? `$${p.price}` : "Free"}{p.price > 0 && <small> a month</small>}</p><p>{p.blurb}</p></li>)}
+          {Object.values(PLANS).map((p) => <li key={p.name}><h3>{p.name}</h3><p className="price"><Price cents={(view.code === "PKR" ? p.prices.PKR : p.prices.USD) * 100} currency={view.code === "PKR" ? "PKR" : "USD"} view={view} />{p.prices.USD > 0 && <small> a month</small>}</p><p>{p.blurb}</p></li>)}
         </ul>
         <p>Every plan has unlimited bookings, reviews and reminders. Start on Solo and move up when you hire.</p>
       </section>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { openBusiness } from "@/app/actions/desk";
 import { ActionForm, ZoneSelect } from "@/components/ui";
 import { APPS, APP_KEYS, isApp } from "@/lib/apps";
+import { CURRENCIES, CURRENCY_GROUPS, HOME } from "@/lib/currency";
 import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "List your business" };
@@ -29,10 +30,10 @@ export default async function New({ searchParams }: { searchParams: Promise<{ ap
         <label className="field"><span>Name</span><input name="name" required maxLength={80} /></label>
         <label className="field"><span>What you're known for, in one line (optional)</span><input name="tagline" maxLength={90} /></label>
         <label className="field"><span>Street address</span><input name="address" required maxLength={160} autoComplete="street-address" /></label>
-        <div className="pair"><label className="field"><span>City</span><input name="city" required maxLength={60} /></label><label className="field"><span>Country</span><input name="country" required maxLength={60} autoComplete="country-name" /></label></div>
+        <div className="pair"><label className="field"><span>City</span><input name="city" required maxLength={60} /></label><label className="field"><span>Country</span><input name="country" defaultValue={HOME.country} required maxLength={60} autoComplete="country-name" /></label></div>
         <div className="pair">
           <label className="field"><span>Time zone</span><ZoneSelect zones={Intl.supportedValuesOf("timeZone")} /></label>
-          <label className="field"><span>Currency</span><select name="currency" defaultValue="" required><option value="" disabled>Choose…</option>{Intl.supportedValuesOf("currency").map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field"><span>Currency you charge in</span><select name="currency" defaultValue={HOME.currency} required>{CURRENCY_GROUPS.map((g) => <optgroup key={g.label} label={g.label}>{g.items.map(([c, n]) => <option key={c} value={c}>{c} {n}</option>)}</optgroup>)}<optgroup label="Everywhere else">{Intl.supportedValuesOf("currency").filter((c) => !CURRENCIES.includes(c)).map((c) => <option key={c}>{c}</option>)}</optgroup></select></label>
         </div>
         <label className="field"><span>Phone</span><input name="phone" type="tel" required maxLength={40} /></label>
         {a.licence && <label className="field"><span>{a.licence}</span><input name="licence" required maxLength={60} /></label>}

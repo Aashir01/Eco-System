@@ -1,5 +1,6 @@
 import "server-only";
 import type { AppKey } from "./apps";
+import { convert, HOME, type Rates } from "./currency";
 import { nextFree } from "./booking";
 import { db, one, q } from "./db";
 import type { Booking, Business, Card, Review, Service, Staff } from "./types";
@@ -19,7 +20,7 @@ export type Listing = Card & { timezone: string; next: number | null };
 export type Sort = "soonest" | "rating" | "price";
 export const SEARCH_LIMIT = 60;
 
-export async function search(o: { app: AppKey; category?: string; city?: string; text?: string; within?: number; sort?: Sort; limit?: number }): Promise<Listing[]> {
+export async function search(o: { app: AppKey; category?: string; city?: string; text?: string; within?: number; sort?: Sort; limit?: number; rates?: Rates }): Promise<Listing[]> {
   const rows = await q<Card & { timezone: string }>(
     `${CARD}
      where b.status = 'live' and b.app = $2
@@ -38,13 +39,15 @@ export async function search(o: { app: AppKey; category?: string; city?: string;
     out = out.filter((r) => r.next !== null && r.next <= until);
   }
   const last = Infinity;
-  if (o.sort === "price") out.sort((a, b) => (a.from_cents ?? last) - (b.from_cents ?? last));
+  // Prices are in each business's own currency, so compare them in one.
+  const worth = (r: Listing) => (r.from_cents === null ? last : convert(r.from_cents, r.currency, "USD", o.rates ?? {}) ?? last);
+  if (o.sort === "price") out.sort((a, b) => worth(a) - worth(b) || 0);
   else if (o.sort !== "rating") out.sort((a, b) => (a.next ?? last) - (b.next ?? last));
   return out.slice(0, o.limit ?? SEARCH_LIMIT);
 }
 
 export const cities = async (app: AppKey) =>
-  (await q<{ city: string }>("select distinct city from businesses where app = $1 and status = 'live' order by city", [app])).map((r) => r.city);
+  (await q<{ city: string }>("select city from businesses where app = $1 and status = 'live' group by city order by bool_or(country = $2) desc, city", [app, HOME.country])).map((r) => r.city);
 
 export async function profile(app: AppKey, slug: string) {
   const biz = await one<Business>("select * from businesses where app = $1 and slug = $2", [app, slug]);

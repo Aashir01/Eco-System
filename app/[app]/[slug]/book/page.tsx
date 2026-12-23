@@ -7,15 +7,17 @@ import { EmptyNote } from "@/components/cards";
 import { Header } from "@/components/shell";
 import { APPS, isApp } from "@/lib/apps";
 import { currentUser } from "@/lib/auth";
+import { only } from "@/lib/currency";
 import { profile } from "@/lib/data";
 import { flowServices } from "@/lib/flow";
+import { currencyView } from "@/lib/rates";
 
 export const metadata: Metadata = { title: "Book", robots: { index: false } };
 
 export default async function Book({ params, searchParams }: { params: Promise<{ app: string; slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { app, slug } = await params;
   if (!isApp(app)) notFound();
-  const [p, user, sp] = await Promise.all([profile(app, slug), currentUser(), searchParams]);
+  const [p, user, sp, view] = await Promise.all([profile(app, slug), currentUser(), searchParams, currencyView()]);
   if (!p || p.biz.status !== "live") notFound();
   const services = await flowServices(p.biz.id, p.services);
   const at = Number(sp.at);
@@ -26,7 +28,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
         <p><Link href={`/${app}/${slug}`}>Back to {p.biz.name}</Link></p>
         <h1 className="sr">Book at {p.biz.name}</h1>
         {services.length ? (
-          <BookingFlow app={app} biz={{ slug, name: p.biz.name, timezone: p.biz.timezone, city: p.biz.city, currency: p.biz.currency, auto_confirm: p.biz.auto_confirm, cancel_hours: p.biz.cancel_hours }}
+          <BookingFlow app={app} view={only(view, p.biz.currency)} biz={{ slug, name: p.biz.name, timezone: p.biz.timezone, city: p.biz.city, currency: p.biz.currency, auto_confirm: p.biz.auto_confirm, cancel_hours: p.biz.cancel_hours }}
             services={services} staff={p.staff.map(({ id, name, title }) => ({ id, name, title }))} noteLabel={APPS[app].noteLabel} action={book}
             start={{ service: sp.service, staff: sp.staff, category: sp.category, at: at > Date.now() ? at : undefined }} me={user && { name: user.name, phone: user.phone }} />
         ) : <EmptyNote title="Nothing to book online yet"><p>Call them on {p.biz.phone}.</p></EmptyNote>}

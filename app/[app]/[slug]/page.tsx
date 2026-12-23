@@ -3,11 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { toggleFavourite } from "@/app/actions/booking";
 import { Plate, Stars } from "@/components/art";
+import { Price } from "@/components/price";
 import { Header } from "@/components/shell";
 import { APPS, categoryLabel, isApp } from "@/lib/apps";
 import { currentUser } from "@/lib/auth";
+import { about, only } from "@/lib/currency";
 import { isFavourite, profile } from "@/lib/data";
-import { clock, duration, money, monthYear, WEEKDAYS } from "@/lib/format";
+import { clock, dayShort, duration, money, monthYear, WEEKDAYS } from "@/lib/format";
+import { currencyView } from "@/lib/rates";
 
 type P = { params: Promise<{ app: string; slug: string }>; searchParams: Promise<{ category?: string }> };
 
@@ -20,13 +23,15 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function Profile({ params, searchParams }: P) {
   const { app, slug } = await params;
   if (!isApp(app)) notFound();
-  const [p, user, { category }] = await Promise.all([profile(app, slug), currentUser(), searchParams]);
+  const [p, user, { category }, all] = await Promise.all([profile(app, slug), currentUser(), searchParams, currencyView()]);
   if (!p) notFound();
   const { biz, services, staff, hours, reviews } = p;
   const runs = !!user && (user.id === biz.owner_id || user.role === "admin");
   if (biz.status !== "live" && !runs) notFound();
   const fav = user ? await isFavourite(user.id, biz.id) : false;
   const path = `/${app}/${slug}`;
+  const view = only(all, biz.currency);
+  const converted = about(100, biz.currency, view) !== null;
   const cats = [...new Set(services.map((s) => s.category))].sort((a, b) => +(b === category) - +(a === category));
   return (
     <>
@@ -49,6 +54,7 @@ export default async function Profile({ params, searchParams }: P) {
           <div>
             <section>
               <h2>Services</h2>
+              {converted && <p className="soft">You pay in {biz.currency} at the visit. The {view.code} prices are a guide, using rates from {dayShort(new Date(view.asOf), "utc")}.</p>}
               {services.length === 0 && <p className="soft">Nothing listed yet.</p>}
               {cats.map((c) => (
                 <div key={c} className="menu">
@@ -56,7 +62,7 @@ export default async function Profile({ params, searchParams }: P) {
                   <ul>{services.filter((s) => s.category === c).map((s) => (
                     <li key={s.id}>
                       <span><b>{s.name}</b><small>{s.description}</small></span>
-                      <span className="menu-end"><b>{s.price_cents ? money(s.price_cents, biz.currency) : "Free"}</b><small>{duration(s.duration_min)}</small></span>
+                      <span className="menu-end"><b><Price cents={s.price_cents} currency={biz.currency} view={view} /></b><small>{converted && s.price_cents > 0 && `${money(s.price_cents, biz.currency)}, `}{duration(s.duration_min)}</small></span>
                       <Link className="btn btn-quiet" href={`${path}/book?service=${s.id}`} aria-label={`Book ${s.name}`}>Book</Link>
                     </li>
                   ))}</ul>

@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sha } from "@/lib/auth";
 import { bookingByRef } from "@/lib/data";
 import { q } from "@/lib/db";
+import { refreshRates } from "@/lib/rates";
 import { flushOutbox, mail, messages } from "@/lib/mail";
 
-/** Call hourly with "Authorization: Bearer $CRON_SECRET". Sends day-before reminders and retries stuck email. */
+/** Call hourly with "Authorization: Bearer $CRON_SECRET". Sends day-before reminders, retries stuck email and keeps exchange rates fresh. */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const given = req.headers.get("authorization") ?? "";
@@ -20,5 +21,6 @@ export async function GET(req: NextRequest) {
     const m = messages.reminder(b);
     await mail(b.customer_email, m.subject, m.body);
   }
-  return NextResponse.json({ reminded: due.length, sent: await flushOutbox() });
+  const rates = await refreshRates().catch((e) => { console.error("Exchange rates weren't refreshed:", e); return null; });
+  return NextResponse.json({ reminded: due.length, sent: await flushOutbox(), rates });
 }

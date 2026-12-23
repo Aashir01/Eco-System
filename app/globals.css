@@ -103,6 +103,15 @@ input[type="checkbox"] { width: 21px; height: 21px; flex: none; }
 .top nav a { text-decoration: none; padding-block: 8px; }
 .top nav a:hover { text-decoration: underline; }
 .top nav .linkish { text-decoration: none; font-weight: 550; }
+/* The code shows on its own; the full list sits invisibly on top, so the phone's own picker opens. */
+.cur { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: var(--r-btn); border: 1.5px solid color-mix(in oklab, currentColor 40%, transparent); font-weight: 600; flex: none; }
+.cur::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
+.cur:hover { border-color: currentColor; }
+.cur:has(:focus-visible) { outline: 3px solid currentColor; outline-offset: 3px; }
+.cur[aria-busy="true"] { opacity: .6; }
+.cur select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cur :is(option, optgroup) { background: #fff; color: #15181a; }
+.guide-price { display: block; font-weight: 500; }
 .top-brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 .top-brand a { text-decoration: none; }
 .wordmark { font-size: 1.75rem; }
@@ -242,7 +251,7 @@ path.limb:not([d*="Z"]) { fill: none; }
 .filters { display: grid; grid-template-columns: 1.8fr repeat(4, 1fr) auto; gap: 0 12px; align-items: end; padding-bottom: 22px; }
 .filters .btn { margin-bottom: 16px; min-height: 48px; }
 .find-head h1 { font-size: clamp(2.1rem, 1.5rem + 2.4vw, 3.4rem) !important; }
-.find-head :is(input, select) { background: var(--bg) !important; color: var(--ink); border-color: transparent !important; }
+.filters :is(input, select) { background: var(--bg) !important; color: var(--ink); border-color: transparent !important; }
 
 /* ---------- profile ---------- */
 .profile { padding-bottom: 48px; }
@@ -256,7 +265,7 @@ path.limb:not([d*="Z"]) { fill: none; }
 .menu h3 { color: var(--soft); padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .menu li { display: grid; grid-template-columns: 1fr auto auto; gap: 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .menu small, .option small, .visit small, .team small, td small { display: block; color: var(--soft); }
-.menu-end, .option-end { text-align: right; white-space: nowrap; }
+.menu-end, .option-end { flex: none; text-align: right; white-space: nowrap; }
 .reviews { display: grid; gap: 24px; }
 .reviews p { margin-bottom: 6px; }
 .reply { padding: 10px 14px; background: var(--surface); border-radius: min(var(--r), 12px); }
@@ -445,7 +454,7 @@ table { font-size: .98rem; }
 @media (max-width: 480px) {
   .finder-split { grid-template-columns: 1fr; }
   .finder-split .finder-art { max-height: 330px; }
-  .by { display: none; }
+  .by, .hide-xs { display: none; }
   .filters .btn { grid-column: 1 / -1; }
   .week-hours label { grid-template-columns: 92px 1fr; }
 }

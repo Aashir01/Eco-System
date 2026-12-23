@@ -1,13 +1,6 @@
 import { DateTime } from "luxon";
 
-export function money(cents: number, currency: string) {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: cents % 100 ? 2 : 0,
-  }).format(cents / 100);
-}
+export { money } from "./currency";
 
 export function duration(min: number) {
   const h = Math.floor(min / 60);
