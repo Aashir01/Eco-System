@@ -1,4 +1,4 @@
-import { replyReview } from "@/app/actions/desk";
+import { replyReview, reportReview } from "@/app/actions/desk";
 import { Stars } from "@/components/art";
 import { EmptyNote } from "@/components/cards";
 import { ActionForm } from "@/components/ui";
@@ -14,8 +14,9 @@ export default async function Reviews({ params }: { params: Promise<{ slug: stri
   if (!list.length) return <EmptyNote title="No reviews yet"><p>Customers can leave one after each visit.</p></EmptyNote>;
   return (
     <ul className="reviews desk-reviews">{list.map((r) => (
-      <li key={r.id}><p className="card-meta"><Stars rating={r.rating} /><span className="soft">{r.author}, {monthYear(r.created_at)}, {r.service_name}</span></p><p>{r.body}</p>
-        <ActionForm action={replyReview.bind(null, slug, r.id)} submit={r.reply ? "Update reply" : "Reply"} tone="btn btn-quiet"><label className="field"><span>Your public reply</span><textarea name="reply" rows={2} defaultValue={r.reply} maxLength={600} /></label></ActionForm></li>
+      <li key={r.id}>{r.hidden_reason && <p className="notice">We took this review down: {r.hidden_reason}</p>}<p className="card-meta"><Stars rating={r.rating} /><span className="soft">{r.author}, {monthYear(r.created_at)}, {r.service_name}</span></p><p>{r.body}</p>
+        <ActionForm action={replyReview.bind(null, slug, r.id)} submit={r.reply ? "Update reply" : "Reply"} tone="btn btn-quiet"><label className="field"><span>Your public reply</span><textarea name="reply" rows={2} defaultValue={r.reply} maxLength={600} /></label></ActionForm>
+        {r.reported ? <p className="soft">You reported this. We're looking at it.</p> : !r.hidden_reason && <details><summary className="linkish">Report this review</summary><ActionForm action={reportReview.bind(null, slug, r.id)} submit="Report it" tone="btn btn-quiet"><label className="field"><span>What's wrong with it?</span><input name="why" required maxLength={300} /></label></ActionForm></details>}</li>
     ))}</ul>
   );
 }

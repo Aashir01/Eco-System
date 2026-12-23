@@ -36,7 +36,7 @@ export default async function Business() {
       <section className="wrap" id="plans">
         <h2>Plans</h2>
         <ul className="plans">
-          {Object.values(PLANS).map((p) => <li key={p.name}><h3>{p.name}</h3><p className="price"><Price cents={(view.code === "PKR" ? p.prices.PKR : p.prices.USD) * 100} currency={view.code === "PKR" ? "PKR" : "USD"} view={view} />{p.prices.USD > 0 && <small> a month</small>}</p><p>{p.blurb}</p></li>)}
+          {Object.values(PLANS).map((p) => <li key={p.name}><h3>{p.name}</h3><p className="price"><Price cents={(view.code === "PKR" ? p.prices.PKR : p.prices.USD) * 100} currency={view.code === "PKR" ? "PKR" : "USD"} view={view} />{p.prices.USD > 0 && <small> a month</small>}</p><p>{p.blurb}</p><p>{p.asks} assistant questions a month</p></li>)}
         </ul>
         <p>Every plan has unlimited bookings, reviews and reminders. Start on Solo and move up when you hire.</p>
       </section>

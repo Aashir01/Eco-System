@@ -10,7 +10,7 @@ import { ActButton, ActionForm, RatingInput } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { canChange, canReview, changeDeadline } from "@/lib/booking";
 import { bookingByRef } from "@/lib/data";
-import { dayLong, dayShort, time } from "@/lib/format";
+import { dayLong, dayShort, time, whereIs } from "@/lib/format";
 import { only } from "@/lib/currency";
 import { currencyView } from "@/lib/rates";
 
@@ -36,7 +36,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <p className="booked-when">{dayLong(b.starts_at, b.timezone)}, {time(b.starts_at, b.timezone)}</p>
           <dl>
             <div><dt>For</dt><dd>{b.service_name}</dd></div><div><dt>With</dt><dd>{b.staff_name}</dd></div>
-            <div><dt>At</dt><dd><Link href={`/${b.app}/${b.slug}`}>{b.business}</Link><br />{b.address}, {b.city}</dd></div>
+            <div><dt>At</dt><dd><Link href={`/${b.app}/${b.slug}`}>{b.business}</Link><br />{whereIs(b)}</dd></div>
             <div><dt>Pay there</dt><dd><Charge cents={b.price_cents} currency={b.currency} view={only(view, b.currency)} /></dd></div>
             {b.note && <div><dt>Your note</dt><dd>{b.note}</dd></div>}
             <div><dt>Reference</dt><dd>{b.ref}</dd></div>

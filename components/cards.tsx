@@ -1,24 +1,27 @@
 import Link from "next/link";
 import type { View } from "@/lib/currency";
 import type { Listing } from "@/lib/data";
-import { dayShort, isoDay, plural, time } from "@/lib/format";
+import { dayShort, isoDay, plural, time, whereIs } from "@/lib/format";
 import { Plate, Stars } from "./art";
 import { Price } from "./price";
+
+export const AUDIENCE = { women: "Women only", men: "Men only" };
 
 export function nextLabel(ms: number, zone: string) {
   const today = isoDay(Date.now(), zone), tomorrow = isoDay(Date.now() + 864e5, zone), day = isoDay(ms, zone);
   return `${day === today ? "Today" : day === tomorrow ? "Tomorrow" : dayShort(ms, zone)}, ${time(ms, zone)}`;
 }
 
-export function BizCard({ b, view, category }: { b: Listing; view: View; category?: string }) {
+export function BizCard({ b, view, category, women }: { b: Listing; view: View; category?: string; women?: boolean }) {
+  const ask = new URLSearchParams({ ...(category && { category }), ...(women && { with: "women" }) }).toString();
   const extra = b.service_names.length - 2;
   return (
     <article className="card">
-      <Plate app={b.app} name={b.name} />
+      {b.cover ? <img className="plate" src={`/api/photo/${b.cover}`} alt="" loading="lazy" /> : <Plate app={b.app} name={b.name} />}
       <div className="card-body">
-        <h3><Link href={`/${b.app}/${b.slug}${category ? `?category=${category}` : ""}`}>{b.name}</Link></h3>
+        <h3><Link href={`/${b.app}/${b.slug}${ask && `?${ask}`}`}>{b.name}</Link></h3>
         <p>{b.tagline}</p>
-        <p className="card-meta"><Stars rating={b.rating} count={b.reviews} /><span>{b.address}, {b.city}</span></p>
+        <p className="card-meta"><Stars rating={b.rating} count={b.reviews} /><span>{whereIs(b)}{b.km !== null && `, ${b.km < 1 ? "under 1 km" : `about ${Math.round(b.km)} km`} away`}</span>{b.audience !== "everyone" && <span className="tag">{AUDIENCE[b.audience]}</span>}</p>
         {b.service_names.length > 0 && <p className="soft small">{b.service_names.slice(0, 2).join(", ")}{extra > 0 && ` and ${plural(extra, "more", "more")}`}</p>}
       </div>
       <p className="card-end">

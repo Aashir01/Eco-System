@@ -5,15 +5,17 @@ import { dayLong, time } from "@/lib/format";
 import { SlotPicker } from "./slot-picker";
 import { ActionForm } from "./ui";
 
-export function MoveBooking({ refCode, service, zone, city, action }: { refCode: string; service: string; zone: string; city: string; action: (p: FormState, fd: FormData) => Promise<FormState> }) {
+export function MoveBooking({ refCode, service, zone, city, action, staff, current = "" }: { refCode: string; service: string; zone: string; city: string; staff?: { id: string; name: string }[]; current?: string; action: (p: FormState, fd: FormData) => Promise<FormState> }) {
   const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(current);
   const [at, setAt] = useState<number | null>(null);
   if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Move it</button>;
   return (
     <div className="mover">
-      <SlotPicker query={`service=${service}&move=${refCode}`} zone={zone} city={city} value={at} onPick={setAt} />
-      {at && <ActionForm action={action} submit={`Move to ${dayLong(at, zone)}, ${time(at, zone)}`}><input type="hidden" name="start" value={at} /></ActionForm>}
-      <button type="button" className="linkish" onClick={() => setOpen(false)}>Keep the time I have</button>
+      {staff && staff.length > 1 && <div className="people" role="group" aria-label="With">{staff.map((s) => <button key={s.id} type="button" className="chip" aria-pressed={who === s.id} onClick={() => { setWho(s.id); setAt(null); }}>{s.name}</button>)}</div>}
+      <SlotPicker query={`service=${service}&move=${refCode}${staff ? `&desk=1&staff=${who}` : ""}`} zone={zone} city={city} value={at} onPick={setAt} />
+      {at && <ActionForm action={action} submit={`Move to ${dayLong(at, zone)}, ${time(at, zone)}`}><input type="hidden" name="start" value={at} />{staff && <input type="hidden" name="staff" value={who} />}</ActionForm>}
+      <button type="button" className="linkish" onClick={() => setOpen(false)}>{staff ? "Leave it where it is" : "Keep the time I have"}</button>
     </div>
   );
 }

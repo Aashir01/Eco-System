@@ -55,12 +55,22 @@ export async function requireUser(next: string): Promise<User> {
   return user;
 }
 
-/** The business, if this person may run it. Anyone else gets a 404, which gives nothing away. */
-export async function requireBusiness(slug: string): Promise<{ user: User; biz: Business }> {
+export type DeskRole = "owner" | "reception";
+
+/** How this person may work at the business, if at all. A platform admin counts as the owner. */
+export async function deskRole(user: User | null, biz: Business): Promise<DeskRole | null> {
+  if (!user) return null;
+  if (user.id === biz.owner_id || user.role === "admin") return "owner";
+  return (await one("select 1 from members where business_id = $1 and user_id = $2", [biz.id, user.id])) ? "reception" : null;
+}
+
+/** The business, if this person may work there. Anyone else gets a 404, which gives nothing away. */
+export async function requireBusiness(slug: string, need: DeskRole = "reception"): Promise<{ user: User; biz: Business; role: DeskRole }> {
   const user = await requireUser(`/desk/${slug}`);
   const biz = await one<Business>("select * from businesses where slug = $1", [slug]);
-  if (!biz || (biz.owner_id !== user.id && user.role !== "admin")) notFound();
-  return { user, biz };
+  const role = biz && (await deskRole(user, biz));
+  if (!biz || !role || (need === "owner" && role !== "owner")) notFound();
+  return { user, biz, role };
 }
 
 export async function requireAdmin(): Promise<User> {

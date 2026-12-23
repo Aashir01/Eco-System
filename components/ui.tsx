@@ -59,12 +59,12 @@ export function ActButton({ act, label, sure, tone = "btn btn-quiet" }: { act: (
   );
 }
 
-export function Tabs({ items, label }: { items: { href: string; label: string; badge?: number }[]; label: string }) {
+export function Tabs({ items, label }: { items: { href: string; label: string; badge?: number; deep?: boolean }[]; label: string }) {
   const path = usePathname();
   return (
     <nav className="tabs" aria-label={label}>
       {items.map((i) => (
-        <Link key={i.href} href={i.href} aria-current={path === i.href ? "page" : undefined}>
+        <Link key={i.href} href={i.href} aria-current={path === i.href || (i.deep && path.startsWith(`${i.href}/`)) ? "page" : undefined}>
           {i.label}{i.badge ? <span className="badge">{i.badge}</span> : null}
         </Link>
       ))}

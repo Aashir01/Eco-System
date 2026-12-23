@@ -5,14 +5,15 @@ import { Finder } from "@/components/finders";
 import { Header } from "@/components/shell";
 import { APPS, isApp } from "@/lib/apps";
 import { only } from "@/lib/currency";
-import { cities, search } from "@/lib/data";
+import { places, search } from "@/lib/data";
 import { currencyView } from "@/lib/rates";
 
 export default async function AppHome({ params }: { params: Promise<{ app: string }> }) {
   const { app } = await params;
   if (!isApp(app)) notFound();
   const a = APPS[app];
-  const [soon, towns, view] = await Promise.all([search({ app, sort: "soonest", limit: 6 }), cities(app), currencyView()]);
+  const view = await currencyView();
+  const [{ list: soon }, towns] = await Promise.all([search({ app, sort: "soonest", size: 6, currency: view.code }), places(app)]);
   return (
     <>
       <div className="hero">
@@ -30,7 +31,7 @@ export default async function AppHome({ params }: { params: Promise<{ app: strin
         <section className="wrap">
           <div className="page-head"><h2>Free soonest</h2><Link href={`/${app}/find`}>All {a.places}</Link></div>
           <div className="cards">{soon.map((b) => <BizCard key={b.id} b={b} view={only(view, b.currency)} />)}</div>
-          {towns.length > 1 && <p className="row towns"><span>Browse by city:</span>{towns.map((t) => <Link key={t} className="chip" href={`/${app}/find?city=${encodeURIComponent(t)}`}>{t}</Link>)}</p>}
+          {towns.length > 1 && <p className="row towns"><span>Browse by city:</span>{towns.map((t) => <Link key={t.city} className="chip" href={`/${app}/find?city=${encodeURIComponent(t.city)}`}>{t.city}</Link>)}</p>}
         </section>
       )}
       <section className="pro-band"><div className="wrap"><h2>Are you a {a.pro}?</h2><p>{a.forPros}</p><p><Link className="btn" href={`/business/new?app=${app}`}>Join {a.name}</Link></p></div></section>

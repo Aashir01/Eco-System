@@ -41,8 +41,8 @@ async function diaries(db: Db, staffIds: string[], from: number, to: number, exc
 }
 
 export async function staffFor(db: Db, serviceId: string) {
-  return db.query<{ id: string; name: string; title: string }>(
-    `select s.id, s.name, s.title from staff s join staff_services x on x.staff_id = s.id
+  return db.query<{ id: string; name: string; title: string; gender: string | null }>(
+    `select s.id, s.name, s.title, s.gender from staff s join staff_services x on x.staff_id = s.id
      where x.service_id = $1 and s.active order by s.sort, s.name`,
     [serviceId],
   );
@@ -50,10 +50,10 @@ export async function staffFor(db: Db, serviceId: string) {
 
 export async function availability(
   db: Db,
-  o: { biz: Business; service: Service; staffId?: string | null; from: string; days: number; now?: number; leadMin?: number; exceptBooking?: string },
+  o: { biz: Business; service: Service; staffId?: string | null; women?: boolean; from: string; days: number; now?: number; leadMin?: number; exceptBooking?: string },
 ): Promise<DaySlots[]> {
   const now = o.now ?? Date.now();
-  let staff = (await staffFor(db, o.service.id)).map((s) => s.id);
+  let staff = (await staffFor(db, o.service.id)).filter((s) => !o.women || s.gender === "woman").map((s) => s.id);
   if (o.staffId) staff = staff.filter((id) => id === o.staffId);
   const first = DateTime.fromISO(o.from, { zone: o.biz.timezone });
   const last = DateTime.fromMillis(now, { zone: o.biz.timezone }).plus({ days: HORIZON_DAYS });
@@ -78,15 +78,15 @@ export async function availability(
 }
 
 /** The next free time at each business within a week, for the listing cards. */
-export async function nextFree(db: Db, ids: string[], category?: string, now = Date.now()): Promise<Map<string, number>> {
+export async function nextFree(db: Db, ids: string[], category?: string, now = Date.now(), women = false): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (!ids.length) return out;
   const rows = await db.query<{ business_id: string; staff_id: string; timezone: string; lead_minutes: number; duration_min: number; buffer_min: number }>(
     `select b.id as business_id, s.id as staff_id, b.timezone, b.lead_minutes, v.duration_min, v.buffer_min
      from businesses b join staff s on s.business_id = b.id and s.active
      join staff_services x on x.staff_id = s.id join services v on v.id = x.service_id and v.active
-     where b.id::text = any($1::text[]) and ($2::text is null or v.category = $2)`,
-    [ids, category ?? null],
+     where b.id::text = any($1::text[]) and ($2::text is null or v.category = $2) and (not $3::boolean or s.gender = 'woman')`,
+    [ids, category ?? null, women],
   );
   const book = await diaries(db, [...new Set(rows.map((r) => r.staff_id))], now, now + 8 * 864e5);
   // For each person only the shortest service matters: if it doesn't fit, nothing longer does.
@@ -117,7 +117,7 @@ const newRef = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET
 const code = (e: unknown) => (e as { code?: string })?.code;
 const TAKEN = "Someone just took that time. Pick another one.";
 
-async function offered(db: Db, o: { biz: Business; service: Service; staffId?: string | null; start: number; leadMin?: number; exceptBooking?: string; now?: number }) {
+async function offered(db: Db, o: { biz: Business; service: Service; staffId?: string | null; women?: boolean; start: number; leadMin?: number; exceptBooking?: string; now?: number }) {
   const date = DateTime.fromMillis(o.start, { zone: o.biz.timezone }).toISODate();
   if (!date) throw new BookingError("Pick a time.");
   const [day] = await availability(db, { ...o, from: date, days: 1 });
@@ -129,7 +129,7 @@ async function offered(db: Db, o: { biz: Business; service: Service; staffId?: s
 export async function createBooking(
   db: Db,
   o: {
-    biz: Business; service: Service; staffId?: string | null; start: number; note: string;
+    biz: Business; service: Service; staffId?: string | null; women?: boolean; start: number; note: string;
     customer: { id: string | null; name: string; email: string; phone: string };
     source: "online" | "desk"; now?: number;
   },
@@ -181,8 +181,10 @@ export function canChange(b: Booking, biz: Pick<Business, "cancel_hours">, now =
   return (b.status === "pending" || b.status === "confirmed") && now <= changeDeadline(b, biz) && now < +b.starts_at;
 }
 
-export async function moveBooking(db: Db, o: { booking: Booking; biz: Business; service: Service; start: number; now?: number }) {
-  if (!canChange(o.booking, o.biz, o.now)) throw new BookingError("It's too late to move this online. Call them instead.");
+export async function moveBooking(db: Db, o: { booking: Booking; biz: Business; service: Service; start: number; now?: number; desk?: boolean; staffId?: string | null }) {
+  if (o.desk ? !["pending", "confirmed"].includes(o.booking.status) : !canChange(o.booking, o.biz, o.now)) {
+    throw new BookingError(o.desk ? "This booking is closed, so it can't be moved." : "It's too late to move this online. Call them instead.");
+  }
   // Keep the length and price that were agreed, even if the service has changed since.
   const b = o.booking;
   const service: Service = {
@@ -190,15 +192,17 @@ export async function moveBooking(db: Db, o: { booking: Booking; biz: Business; 
     duration_min: Math.round((+b.ends_at - +b.starts_at) / 60_000),
     buffer_min: Math.round((+b.busy_until - +b.ends_at) / 60_000),
   };
-  const free = await offered(db, { biz: o.biz, service, staffId: b.staff_id, start: o.start, exceptBooking: b.id, now: o.now });
+  // Only the desk can hand a booking to someone else.
+  const staffId = (o.desk && o.staffId) || b.staff_id;
+  const free = await offered(db, { biz: o.biz, service, staffId, start: o.start, exceptBooking: b.id, now: o.now, leadMin: o.desk ? 0 : undefined });
   if (!free.length) throw new BookingError(TAKEN);
   const end = o.start + service.duration_min * 60_000;
   try {
     const [row] = await db.query<Booking>(
-      `update bookings set starts_at = $2, ends_at = $3, busy_until = $4, status = $5, reminded_at = null
+      `update bookings set starts_at = $2, ends_at = $3, busy_until = $4, status = $5, staff_id = $6, reminded_at = null
        where id = $1 and status in ('pending', 'confirmed') returning *`,
       [b.id, new Date(o.start).toISOString(), new Date(end).toISOString(), new Date(end + service.buffer_min * 60_000).toISOString(),
-        o.biz.auto_confirm ? "confirmed" : "pending"],
+        o.desk || o.biz.auto_confirm ? "confirmed" : "pending", staffId],
     );
     if (!row) throw new BookingError("This booking can't be moved any more.");
     return row;

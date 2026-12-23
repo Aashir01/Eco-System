@@ -1,3 +1,4 @@
+import { whereIs } from "@/lib/format";
 import { DateTime } from "luxon";
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
@@ -24,7 +25,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ ref: strin
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kilter//Bookings//EN", "BEGIN:VEVENT",
     `UID:${b.ref}@kilter`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(b.starts_at)}`, `DTEND:${utc(b.ends_at)}`,
-    `SUMMARY:${esc(`${b.service_name} at ${b.business}`)}`, `LOCATION:${esc(`${b.address}, ${b.city}`)}`,
+    `SUMMARY:${esc(`${b.service_name} at ${b.business}`)}`, `LOCATION:${esc(whereIs(b))}`,
     `STATUS:${["cancelled", "declined"].includes(b.status) ? "CANCELLED" : b.status === "pending" ? "TENTATIVE" : "CONFIRMED"}`,
     "END:VEVENT", "END:VCALENDAR",
   ];

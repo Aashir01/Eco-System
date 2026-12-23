@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { saveDocument } from "./assistant/passages";
 import { APP_KEYS, type AppKey } from "./apps";
 import type { Db, Query } from "./db";
 import { hashPassword } from "./password";
@@ -103,6 +104,14 @@ const CITIES = [
   { city: "Dubai", country: "United Arab Emirates", timezone: "Asia/Dubai", currency: "AED", rate: 4.2, step: 5, phone: "+971 4 555 0", streets: ["Al Wasl Road", "Jumeirah Beach Road", "Al Khail Road", "Marina Walk", "Al Quoz 1st Street"] },
   { city: "London", country: "United Kingdom", timezone: "Europe/London", currency: "GBP", rate: 0.85, step: 5, phone: "+44 20 7946 0", streets: ["Lamb's Conduit Street", "Exmouth Market", "Bellenden Road", "Church Street", "Columbia Road"] },
 ];
+const AREAS: Record<string, [area: string, lat: number, lng: number][]> = { // one per street above; the positions are rough
+  Lahore: [["Gulberg", 31.516, 74.351], ["Gulberg", 31.522, 74.345], ["Gulberg", 31.51, 74.34], ["DHA", 31.477, 74.378], ["Model Town", 31.484, 74.326]],
+  Karachi: [["DHA", 24.803, 67.053], ["Clifton", 24.815, 67.037], ["PECHS", 24.872, 67.06], ["SMCHS", 24.861, 67.052], ["Clifton", 24.823, 67.03]],
+  Islamabad: [["F-7", 33.721, 73.057], ["Blue Area", 33.711, 73.062], ["F-10", 33.695, 73.013], ["F-6", 33.729, 73.077], ["G-11", 33.668, 72.998]],
+  Dubai: [["Al Wasl", 25.196, 55.255], ["Jumeirah", 25.205, 55.24], ["Al Quoz", 25.146, 55.24], ["Dubai Marina", 25.08, 55.14], ["Al Quoz", 25.139, 55.226]],
+  London: [["Bloomsbury", 51.522, -0.118], ["Clerkenwell", 51.526, -0.109], ["Peckham", 51.465, -0.073], ["Stoke Newington", 51.561, -0.079], ["Bethnal Green", 51.529, -0.069]],
+};
+const AUDIENCES: Record<string, string> = { "Maison Noor": "women", "Saffron Salon": "women", "Hammam Zayt": "women", "Slow Hands": "women", "North & Nape": "men", "Third Man Barbers": "men" };
 const CITY_OF = [0, 0, 1, 2, 3, 4]; // each app's six places: two in Lahore, then one in each other city
 
 const PLACES: Record<AppKey, [name: string, tagline: string][]> = {
@@ -128,6 +137,7 @@ const TITLES: Record<AppKey, string[]> = {
 };
 
 const PEOPLE = "Ayesha Rahman,Bilal Qureshi,Leila Haddad,Usman Sheikh,Maryam Javed,Sofia Marchetti,Danish Iqbal,Hina Baig,Daniel Reyes,Nadia Farouk,Kamran Aziz,Sadia Mirza,Omar Siddiqui,Grace Lin,Rabia Anwar,Yusuf Demir,Chloe Bennett,Asad Mehmood,Zainab Bello,Imran Butt,Anum Tariq,Fahad Nawaz,Mehwish Raza,Tom Whitlock".split(",");
+const WOMEN = new Set("Ayesha Rahman,Leila Haddad,Maryam Javed,Sofia Marchetti,Hina Baig,Nadia Farouk,Sadia Mirza,Grace Lin,Rabia Anwar,Chloe Bennett,Zainab Bello,Anum Tariq,Mehwish Raza".split(","));
 const CUSTOMERS = "Saad M.,Ben T.,Aisha K.,Hassan D.,Mei W.,Noor P.,Hannah S.,Tariq A.,Iqra B.,Waqas R.,Dina F.,Zoya L.".split(",");
 
 const REVIEWS: Record<AppKey, string[]> = {
@@ -140,6 +150,33 @@ const REVIEWS: Record<AppKey, string[]> = {
   unpack: ["I felt heard in the first ten minutes.", "Practical, kind and never in a hurry.", "We argue better now. That's a compliment.", "Took two sessions to settle in, glad I stayed.", "A calm room and a calm person."],
   heel: ["She got down on the floor with our nervous greyhound.", "Told us what he didn't need as well as what he did.", "Our rabbit was seen by someone who actually knows rabbits.", "Quick, gentle and honest about the cost.", "The trim came out a bit shorter than I'd asked, but he looks happy."],
 };
+
+const DOCUMENTS: { on: string; title: string; open: boolean; body: string }[] = [
+  { on: "bright-street-dental", title: "Late and missed visits", open: true, body: `Running late
+Call us if you'll be late. We can hold your chair for 15 minutes. After that we may have to shorten the visit or find you another time.
+
+Missed visits
+The first missed visit is free. After two missed visits in a year we ask for a PKR 1,000 deposit before booking the next one. The deposit comes off your bill when you arrive.` },
+  { on: "bright-street-dental", title: "Common questions", open: true, body: `Parking
+There is free parking in the lane behind the building. The guard will wave you in.
+
+Payment
+We take cash, debit and credit cards, Easypaisa and JazzCash. We can split any treatment over PKR 30,000 into three monthly payments.
+
+Children
+We see children from age three. A parent has to stay in the room.` },
+  { on: "bright-street-dental", title: "بچوں کے لیے ہدایات", open: true, body: `بچے کو آنے سے پہلے ہلکا کھانا کھلائیں۔ پہلی ملاقات میں ہم صرف دانت دیکھتے ہیں اور کوئی علاج نہیں کرتے۔ والدین میں سے ایک کا ساتھ ہونا ضروری ہے۔` },
+  { on: "bright-street-dental", title: "Front desk notes", open: false, body: `Lab work
+Crowns go to the lab on Tuesday and Friday and take six working days to come back. Don't book the fitting sooner than eight days after the first visit.
+
+Discounts
+Only the owner can give a discount. The usual family discount is 10% when three or more people come in the same month.` },
+  { on: "olive-and-oak-hair", title: "Colour rules", open: true, body: `Patch test
+Everyone having colour for the first time needs a patch test at least 48 hours before. It takes five minutes and is free.
+
+Fixing a colour
+If the colour isn't right, tell us within seven days and we'll adjust it for free.` },
+];
 
 function rng(seed: number) {
   let s = seed;
@@ -178,6 +215,7 @@ export async function seed(db: Db): Promise<boolean> {
   APP_KEYS.forEach((app, a) => {
     PLACES[app].forEach(([name, tagline], i) => {
       const c = CITIES[CITY_OF[i]];
+      const [area, lat, lng] = AREAS[c.city][(a + i) % 5];
       const mine = i === 0; // the demo owner runs the first Lahore business in two of the apps
       const biz = {
         id: id(), app, slug: slugify(name), name, tagline,
@@ -187,6 +225,7 @@ export async function seed(db: Db): Promise<boolean> {
         timezone: c.timezone, currency: c.currency, phone: c.phone + String(100 + a * 10 + i),
         licence: "DEMO-" + (1000 + a * 100 + i), status: "live", plan: "team", auto_confirm: i % 3 !== 2,
         cancel_hours: [24, 12, 48][i % 3], lead_minutes: 60, is_demo: true,
+        area, lat: lat + a * 0.002, lng: lng - a * 0.002, audience: AUDIENCES[name] ?? "everyone",
       };
       t.businesses.push(biz);
 
@@ -200,7 +239,7 @@ export async function seed(db: Db): Promise<boolean> {
       const team = [0, 1, 2].slice(0, mine ? 3 : 2 + (i % 2)).map((n) => ({
         id: id(), business_id: biz.id, name: PEOPLE[(a * 5 + i * 3 + n) % PEOPLE.length], title: TITLES[app][n],
         bio: ["Runs the place, still sees people every day.", "Known for being on time.", "Joined last year from a bigger team."][n], sort: n,
-      }));
+      })).map((s) => ({ ...s, gender: WOMEN.has(s.name) ? "woman" : "man" }));
       t.staff.push(...team);
 
       team.forEach((s, n) => {
@@ -284,9 +323,12 @@ export async function seed(db: Db): Promise<boolean> {
     status: "pending", licence: "DEMO-9001", about: "Two dentists setting up on their own after ten years together.",
   });
 
+  for (const b of t.businesses) b.ask_public = DOCUMENTS.some((d) => d.on === b.slug);
+
   await db.tx(async (q) => {
     await insert(q, "users", [customer, owner, admin, others]);
     for (const [table, rows] of Object.entries(t)) await insert(q, table, rows);
   });
+  for (const d of DOCUMENTS) await saveDocument(db, { businessId: t.businesses.find((b) => b.slug === d.on)!.id as string, title: d.title, body: d.body, open: d.open });
   return true;
 }

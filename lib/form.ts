@@ -38,6 +38,15 @@ export function password(fd: FormData) {
   return v;
 }
 
+/** Who was picked on a booking form: a person, any woman on the team, or anyone. */
+export function pickedStaff(fd: FormData): { staffId: string | null; women: boolean } {
+  const v = fd.get("staff");
+  if (!v) return { staffId: null, women: false };
+  if (v === "women") return { staffId: null, women: true };
+  if (!isUuid(v)) throw new FormError("Pick someone from the list.");
+  return { staffId: v, women: false };
+}
+
 /** Turns expected errors into a message on the form. Redirects and real faults pass through. */
 export async function guard(fn: () => Promise<FormState>): Promise<FormState> {
   try {

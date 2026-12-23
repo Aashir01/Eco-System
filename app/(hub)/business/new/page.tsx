@@ -30,6 +30,7 @@ export default async function New({ searchParams }: { searchParams: Promise<{ ap
         <label className="field"><span>Name</span><input name="name" required maxLength={80} /></label>
         <label className="field"><span>What you're known for, in one line (optional)</span><input name="tagline" maxLength={90} /></label>
         <label className="field"><span>Street address</span><input name="address" required maxLength={160} autoComplete="street-address" /></label>
+        <label className="field"><span>Area, such as Gulberg or Clifton (optional)</span><input name="area" maxLength={60} /></label>
         <div className="pair"><label className="field"><span>City</span><input name="city" required maxLength={60} /></label><label className="field"><span>Country</span><input name="country" defaultValue={HOME.country} required maxLength={60} autoComplete="country-name" /></label></div>
         <div className="pair">
           <label className="field"><span>Time zone</span><ZoneSelect zones={Intl.supportedValuesOf("timeZone")} /></label>

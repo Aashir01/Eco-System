@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { saveSettings } from "@/app/actions/desk";
+import { PositionField } from "@/components/desk-forms";
 import { ActionForm } from "@/components/ui";
 import { APPS, isPlan, PLANS } from "@/lib/apps";
 import { requireBusiness } from "@/lib/auth";
 
 export default async function Settings({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { biz } = await requireBusiness(slug);
+  const { biz } = await requireBusiness(slug, "owner");
   const a = APPS[biz.app];
   const plan = PLANS[isPlan(biz.plan) ? biz.plan : "solo"];
   return (
@@ -17,7 +18,10 @@ export default async function Settings({ params }: { params: Promise<{ slug: str
         <label className="field"><span>One line about you</span><input name="tagline" defaultValue={biz.tagline} maxLength={90} /></label>
         <label className="field"><span>About</span><textarea name="about" rows={4} defaultValue={biz.about} maxLength={1200} /></label>
         <label className="field"><span>Street address</span><input name="address" defaultValue={biz.address} required maxLength={160} /></label>
+        <label className="field"><span>Area, such as Gulberg or Clifton</span><input name="area" defaultValue={biz.area} maxLength={60} /></label>
         <div className="trio"><label className="field"><span>City</span><input name="city" defaultValue={biz.city} required maxLength={60} /></label><label className="field"><span>Country</span><input name="country" defaultValue={biz.country} required maxLength={60} /></label><label className="field"><span>Phone</span><input name="phone" type="tel" defaultValue={biz.phone} required maxLength={40} /></label></div>
+        <PositionField lat={biz.lat} lng={biz.lng} />
+        <label className="field"><span>Who you see</span><select name="audience" defaultValue={biz.audience}><option value="everyone">Everyone</option><option value="women">Women only</option><option value="men">Men only</option></select></label>
         {a.licence && <label className="field"><span>{a.licence} (changing it hides your listing until we've checked it)</span><input name="licence" defaultValue={biz.licence} required maxLength={60} /></label>}
         <h2>Booking rules</h2>
         <label className="check"><input type="checkbox" name="auto" defaultChecked={biz.auto_confirm} /> Confirm online bookings without asking me</label>

@@ -1,11 +1,12 @@
 import { DateTime } from "luxon";
 import Link from "next/link";
-import { setStatus } from "@/app/actions/desk";
+import { deskMove, setStatus } from "@/app/actions/desk";
+import { MoveBooking } from "@/components/move";
 import { ActButton } from "@/components/ui";
 import { requireBusiness } from "@/lib/auth";
-import { nextSteps } from "@/lib/booking";
+import { nextSteps, staffFor } from "@/lib/booking";
 import { bookingsAt, pendingAt, type BookingView } from "@/lib/data";
-import { q } from "@/lib/db";
+import { db, q } from "@/lib/db";
 import { clock, dayShort, money, plural, STATUS_LABEL, time } from "@/lib/format";
 import { isDate } from "@/lib/slots";
 import type { Staff } from "@/lib/types";
@@ -14,7 +15,7 @@ const PX = 1.5; // per minute
 
 export default async function Diary({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ date?: string; b?: string; welcome?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
-  const { biz } = await requireBusiness(slug);
+  const { biz, role } = await requireBusiness(slug);
   const zone = biz.timezone;
   const today = DateTime.now().setZone(zone).startOf("day");
   const day = isDate(sp.date) ? DateTime.fromISO(sp.date, { zone }) : today;
@@ -33,6 +34,8 @@ export default async function Diary({ params, searchParams }: { params: Promise<
   const open = Math.floor(Math.min(540, ...hours.map((h) => h.start_min), ...shown.map((b) => min(b.starts_at))) / 60) * 60;
   const close = Math.ceil(Math.max(1020, ...hours.map((h) => h.end_min), ...shown.map(end)) / 60) * 60;
   const picked = [...all, ...waiting].find((b) => b.ref === sp.b);
+  const canMove = picked && ["pending", "confirmed"].includes(picked.status);
+  const movers = canMove ? await staffFor(await db(), picked.service_id) : [];
   const iso = day.toISODate()!;
   const at = `/desk/${slug}`;
   const now = DateTime.now().setZone(zone);
@@ -50,7 +53,7 @@ export default async function Diary({ params, searchParams }: { params: Promise<
       )}
       <div className="diary-head">
         <h2>{day.setLocale("en-GB").toFormat("cccc d LLLL")}</h2>
-        <p className="soft">{plural(shown.length, "booking")}, worth {money(takings, biz.currency)}</p>
+        <p className="soft">{plural(shown.length, "booking")}{role === "owner" && `, worth ${money(takings, biz.currency)}`}</p>
         <nav className="row" aria-label="Change day"><Link className="step" href={to(-1)} aria-label="Day before">‹</Link>{iso !== today.toISODate() && <Link className="btn btn-quiet" href={at}>Today</Link>}<Link className="step" href={to(1)} aria-label="Day after">›</Link></nav>
       </div>
       {picked && (
@@ -59,7 +62,8 @@ export default async function Diary({ params, searchParams }: { params: Promise<
           <p><b>{picked.service_name}</b> with {picked.staff_name}, {time(picked.starts_at, zone)} to {time(picked.ends_at, zone)}, {money(picked.price_cents, picked.currency)}</p>
           {picked.note && <p className="picked-note">{picked.note}</p>}
           <p className="soft">{STATUS_LABEL[picked.status]}. {picked.source === "desk" ? "Added at the desk." : "Booked online."} {picked.customer_phone && <a href={`tel:${picked.customer_phone.replace(/[^\d+]/g, "")}`}>{picked.customer_phone}</a>} {picked.customer_email && <a href={`mailto:${picked.customer_email}`}>{picked.customer_email}</a>}</p>
-          <div className="row">{nextSteps(picked).map((n, i) => <ActButton key={n.to} act={setStatus.bind(null, slug, picked.ref, n.to)} label={n.label} tone={i ? "btn btn-quiet" : "btn"} sure={["cancelled", "declined", "no_show"].includes(n.to) ? "Are you sure?" : undefined} />)}</div>
+          <div className="row">{nextSteps(picked).map((n, i) => <ActButton key={n.to} act={setStatus.bind(null, slug, picked.ref, n.to)} label={n.label} tone={i ? "btn btn-quiet" : "btn"} sure={["cancelled", "declined", "no_show"].includes(n.to) ? "Are you sure?" : undefined} />)}
+            {canMove && <MoveBooking key={`${picked.ref}${+picked.starts_at}`} refCode={picked.ref} service={picked.service_id} zone={zone} city={biz.city} current={movers.some((m) => m.id === picked.staff_id) ? picked.staff_id : movers[0]?.id} staff={movers.map(({ id, name }) => ({ id, name }))} action={deskMove.bind(null, slug, picked.ref)} />}</div>
         </aside>
       )}
       <div className="scroll">

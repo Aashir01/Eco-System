@@ -26,7 +26,7 @@ function Fields({ biz, s, team, offers }: { biz: Business; s?: Service; team: St
 
 export default async function Services({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { biz } = await requireBusiness(slug);
+  const { biz } = await requireBusiness(slug, "owner");
   const [services, team, links] = await Promise.all([
     q<Service>("select * from services where business_id = $1 order by active desc, sort, name", [biz.id]),
     q<Staff>("select * from staff where business_id = $1 and active order by sort, name", [biz.id]),

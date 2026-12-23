@@ -25,6 +25,10 @@ export function parseClock(s: string): number | null {
   return min <= 1440 && Number(m[2]) < 60 ? min : null;
 }
 
+/** "12 Zamzama Boulevard, Clifton, Karachi", without saying the area twice when the street already does. */
+export const whereIs = (b: { address: string; area: string; city: string }) =>
+  [b.address, b.address.toLowerCase().includes(b.area.toLowerCase()) ? "" : b.area, b.city].filter(Boolean).join(", ");
+
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const STATUS_LABEL = { pending: "Waiting for a yes", confirmed: "Confirmed", completed: "Done", cancelled: "Cancelled", declined: "Declined", no_show: "Missed" };

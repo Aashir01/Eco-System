@@ -19,8 +19,9 @@ export type Db = {
 export async function openPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { btree_gist } = await import("@electric-sql/pglite/contrib/btree_gist");
+  const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
   if (dataDir) await mkdir(/*turbopackIgnore: true*/ path.dirname(dataDir), { recursive: true });
-  const pg = new PGlite({ dataDir, extensions: { btree_gist } });
+  const pg = new PGlite({ dataDir, extensions: { btree_gist, pg_trgm } });
   await pg.waitReady;
   return {
     query: async <T>(text: string, params: unknown[] = []) => (await pg.query<T>(text, params)).rows,
@@ -78,7 +79,7 @@ async function open(): Promise<Db> {
   if (process.env.NODE_ENV === "production" && process.env.KILTER_DEMO !== "1") {
     throw new Error("Set DATABASE_URL, or KILTER_DEMO=1 to run on the embedded demo database.");
   }
-  const db = await openPglite(path.join(/*turbopackIgnore: true*/ process.cwd(), process.env.KILTER_DATA ?? ".data/kilter"));
+  const db = await openPglite(path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.KILTER_DATA ?? ".data/kilter"));
   await migrate(db);
   const { seed } = await import("./seed");
   await seed(db);

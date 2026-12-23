@@ -14,7 +14,7 @@ import { ActionForm } from "./ui";
 export type FlowService = { id: string; name: string; description: string; category: string; duration_min: number; price_cents: number; staff: string[] };
 type Props = {
   app: AppKey; view: View; biz: { slug: string; name: string; timezone: string; city: string; currency: string; auto_confirm: boolean; cancel_hours: number };
-  services: FlowService[]; staff: { id: string; name: string; title: string }[];
+  services: FlowService[]; staff: { id: string; name: string; title: string; gender: string | null }[];
   start: { service?: string; staff?: string; at?: number; category?: string; date?: string };
   noteLabel: string; action: (prev: FormState, fd: FormData) => Promise<FormState>;
   me?: { name: string; phone: string } | null; desk?: boolean;
@@ -23,7 +23,7 @@ type Props = {
 export function BookingFlow({ app, view, biz, services, staff, start, noteLabel, action, me, desk }: Props) {
   const inCategory = services.filter((s) => s.category === start.category);
   const [service, setService] = useState(services.find((s) => s.id === start.service)?.id ?? (inCategory.length === 1 ? inCategory[0].id : null));
-  const [person, setPerson] = useState(staff.some((s) => s.id === start.staff) ? start.staff! : "");
+  const [person, setPerson] = useState(start.staff === "women" || staff.some((s) => s.id === start.staff) ? start.staff! : "");
   const [at, setAt] = useState<number | null>(start.at || null);
   const [note, setNote] = useState("");
 
@@ -37,6 +37,7 @@ export function BookingFlow({ app, view, biz, services, staff, start, noteLabel,
 
   const sv = services.find((s) => s.id === service);
   const who = staff.find((s) => s.id === person);
+  const women = (ids: string[]) => ids.filter((id) => staff.find((s) => s.id === id)?.gender === "woman").length;
   const team = sv ? staff.filter((s) => sv.staff.includes(s.id)) : [];
   const stepsDone = (sv ? 1 : 0) + (at ? 1 : 0);
   const sorted = start.category ? [...inCategory, ...services.filter((s) => s.category !== start.category)] : services;
@@ -48,7 +49,7 @@ export function BookingFlow({ app, view, biz, services, staff, start, noteLabel,
           <h2>What for?</h2>
           <div className="options">
             {sorted.map((s) => (
-              <button key={s.id} type="button" className="option" aria-pressed={s.id === service} onClick={() => { setService(s.id); setAt(null); if (person && !s.staff.includes(person)) setPerson(""); }}>
+              <button key={s.id} type="button" className="option" aria-pressed={s.id === service} onClick={() => { setService(s.id); setAt(null); if (person && !(person === "women" ? women(s.staff) : s.staff.includes(person))) setPerson(""); }}>
                 <span><b>{s.name}</b><small>{s.description}</small></span>
                 <span className="option-end"><b><Price cents={s.price_cents} currency={biz.currency} view={view} /></b><small>{view.code !== biz.currency && s.price_cents > 0 && `${money(s.price_cents, biz.currency)}, `}{duration(s.duration_min)}</small></span>
               </button>
@@ -60,9 +61,10 @@ export function BookingFlow({ app, view, biz, services, staff, start, noteLabel,
             <h2>Who and when?</h2>
             <div className="people">
               <button type="button" className="chip" aria-pressed={!person} onClick={() => { setPerson(""); setAt(null); }}>Anyone</button>
+              {women(sv.staff) > 0 && women(sv.staff) < team.length && <button type="button" className="chip" aria-pressed={person === "women"} onClick={() => { setPerson("women"); setAt(null); }}>Any woman</button>}
               {team.map((s) => <button key={s.id} type="button" className="chip" aria-pressed={person === s.id} onClick={() => { setPerson(s.id); setAt(null); }}>{s.name}</button>)}
             </div>
-            <SlotPicker query={`service=${sv.id}${person ? `&staff=${person}` : ""}${desk ? "&desk=1" : ""}`} zone={biz.timezone} city={biz.city} value={at} onPick={setAt} startDate={start.date} />
+            <SlotPicker query={`service=${sv.id}${person === "women" ? "&women=1" : person ? `&staff=${person}` : ""}${desk ? "&desk=1" : ""}`} zone={biz.timezone} city={biz.city} value={at} onPick={setAt} startDate={start.date} />
           </section>
         )}
         {sv && at && (
@@ -89,7 +91,7 @@ export function BookingFlow({ app, view, biz, services, staff, start, noteLabel,
         <h3>{biz.name}</h3>
         <dl>
           <div><dt>For</dt><dd>{sv?.name ?? "Pick a service"}</dd></div>
-          <div><dt>With</dt><dd>{who?.name ?? "Anyone free"}</dd></div>
+          <div><dt>With</dt><dd>{who?.name ?? (person === "women" ? "Any woman free" : "Anyone free")}</dd></div>
           <div><dt>When</dt><dd>{at ? <>{dayLong(at, biz.timezone)}<br />{time(at, biz.timezone)}</> : "Pick a time"}</dd></div>
           {sv && <div><dt>Pay there</dt><dd><Charge cents={sv.price_cents} currency={biz.currency} view={view} /></dd></div>}
         </dl>

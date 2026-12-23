@@ -29,7 +29,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
         <h1 className="sr">Book at {p.biz.name}</h1>
         {services.length ? (
           <BookingFlow app={app} view={only(view, p.biz.currency)} biz={{ slug, name: p.biz.name, timezone: p.biz.timezone, city: p.biz.city, currency: p.biz.currency, auto_confirm: p.biz.auto_confirm, cancel_hours: p.biz.cancel_hours }}
-            services={services} staff={p.staff.map(({ id, name, title }) => ({ id, name, title }))} noteLabel={APPS[app].noteLabel} action={book}
+            services={services} staff={p.staff.map(({ id, name, title, gender }) => ({ id, name, title, gender }))} noteLabel={APPS[app].noteLabel} action={book}
             start={{ service: sp.service, staff: sp.staff, category: sp.category, at: at > Date.now() ? at : undefined }} me={user && { name: user.name, phone: user.phone }} />
         ) : <EmptyNote title="Nothing to book online yet"><p>Call them on {p.biz.phone}.</p></EmptyNote>}
       </main>

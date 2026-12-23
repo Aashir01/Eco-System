@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { q } from "./db";
-import { dayLong, time } from "./format";
+import { dayLong, time, whereIs } from "./format";
 import type { BookingView } from "./data";
 
 export const baseUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -49,7 +49,7 @@ export const messages = {
   booked: (b: BookingView) =>
     b.status === "pending"
       ? { subject: `${b.business} has your request`, body: `You asked for ${b.service_name} with ${b.staff_name} on ${when(b)}.\n\n${b.business} will confirm shortly. We'll email you when they do.\n\n${link(b)}` }
-      : { subject: `Booked: ${b.business}, ${dayLong(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${b.address}, ${b.city}\n\nChange or cancel: ${link(b)}` },
+      : { subject: `Booked: ${b.business}, ${dayLong(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${whereIs(b)}\n\nChange or cancel: ${link(b)}` },
   newAtDesk: (b: BookingView) => ({
     subject: b.status === "pending" ? `To confirm: ${b.service_name}` : `New booking: ${b.service_name}`,
     body: `${b.customer_name}, with ${b.staff_name}\n${when(b)}\n\nOpen the diary: ${baseUrl()}/desk/${b.slug}`,
@@ -59,5 +59,5 @@ export const messages = {
     const line = { confirmed: "is confirmed", declined: "couldn't be taken", cancelled: "is cancelled" }[b.status as "confirmed"];
     return line ? { subject: `Your booking at ${b.business} ${line}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n\n${link(b)}` } : null;
   },
-  reminder: (b: BookingView) => ({ subject: `Coming up: ${b.business}, ${time(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${b.address}, ${b.city}\n\n${link(b)}` }),
+  reminder: (b: BookingView) => ({ subject: `Coming up: ${b.business}, ${time(b.starts_at, b.timezone)}`, body: `${b.service_name} with ${b.staff_name}\n${when(b)}\n${whereIs(b)}\n\n${link(b)}` }),
 };

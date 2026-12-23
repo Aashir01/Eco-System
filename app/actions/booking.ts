@@ -5,7 +5,7 @@ import { requireUser, tooMany } from "@/lib/auth";
 import { BookingError, canChange, canReview, createBooking, moveBooking } from "@/lib/booking";
 import { bookingByRef } from "@/lib/data";
 import { db, isDuplicate, one, q } from "@/lib/db";
-import { FormError, guard, int, isUuid, text, type FormState } from "@/lib/form";
+import { FormError, guard, int, isUuid, pickedStaff, text, type FormState } from "@/lib/form";
 import { mail, messages } from "@/lib/mail";
 import type { Business, Service } from "@/lib/types";
 
@@ -25,13 +25,11 @@ export async function book(_: FormState, fd: FormData): Promise<FormState> {
   return guard(async () => {
     const user = await requireUser(String(fd.get("back") ?? "/account"));
     const { service, biz } = await serviceAndBusiness(fd.get("service"));
-    const staff = fd.get("staff");
-    if (staff && !isUuid(staff)) throw new FormError("Pick someone from the list.");
     const phone = text(fd, "phone", "Phone number", { max: 40 });
     const note = text(fd, "note", "Note", { max: 1000, required: false });
     if (await tooMany(`book:${user.id}`, 20, 60)) throw new FormError("That's a lot of bookings in an hour. Try again later.");
     const b = await createBooking(await db(), {
-      biz, service, staffId: staff ? String(staff) : null, start: Number(fd.get("start")), note,
+      biz, service, ...pickedStaff(fd), start: Number(fd.get("start")), note,
       customer: { id: user.id, name: user.name, email: user.email, phone }, source: "online",
     });
     if (phone !== user.phone) await q("update users set phone = $2 where id = $1", [user.id, phone]);
