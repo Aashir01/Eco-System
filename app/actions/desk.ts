@@ -3,7 +3,8 @@ import { DateTime } from "luxon";
 import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { APPS, isApp, isPlan, PLANS } from "@/lib/apps";
+import { APPS, isApp, PLANS } from "@/lib/apps";
+import { planOf } from "@/lib/plans";
 import { newToken, requireBusiness, requireUser, sha, tooMany } from "@/lib/auth";
 import { db, one, q } from "@/lib/db";
 import { blockDays, bookAtDesk, changeStatus, moveAtDesk, replyTo } from "@/lib/desk";
@@ -138,7 +139,7 @@ export async function saveService(slug: string, id: string | null, _: FormState,
 }
 
 async function checkSeats(biz: Business, exceptId?: string) {
-  const plan = PLANS[isPlan(biz.plan) ? biz.plan : "solo"];
+  const plan = PLANS[planOf(biz)];
   const row = await one<{ n: number }>("select count(*)::int as n from staff where business_id = $1 and active and ($2::text is null or id::text <> $2)", [biz.id, exceptId ?? null]);
   if (row!.n >= plan.seats) throw plan.seats === 1 ? new FormError("The {label} plan has one calendar. Move up a plan to add another.", { label: plan.name }) : new FormError("The {label} plan has {n} calendars. Move up a plan to add another.", { label: plan.name, n: plan.seats });
 }

@@ -90,6 +90,14 @@ Rates come from [currency-api](https://github.com/fawazahmed0/exchange-api), whi
 
 Plan prices are set by hand for rupees and dollars in `lib/apps.ts`. The rest are converted from dollars.
 
+## Plan fees and WhatsApp
+
+Businesses in Pakistan can pay for a plan by Easypaisa. The owner sends the money to the wallet in `EASYPAISA_NUMBER`, then enters the transaction ID on the desk's plan page. An admin finds the transfer in the Easypaisa app and confirms it on the admin page, and the plan starts. Each transaction ID works once. When paid time runs out the business goes back to Solo and keeps its bookings and team. The hourly reminder call emails the owner three days before.
+
+Nothing checks the wallet automatically, so confirm only what you can see in your own Easypaisa history. A screenshot isn't proof. Personal wallets also have limits on how much they can receive, so check yours.
+
+The desk has WhatsApp buttons on bookings and on the walk-in queue. They open WhatsApp with the message written, from whichever number that phone or computer is signed in to, and a person presses send. `SUPPORT_WHATSAPP` adds a button for owners to reach you.
+
 ## Put it online
 
 1. Create a Postgres database. The `btree_gist` and `pg_trgm` extensions have to be allowed. The first stops double bookings and the second helps the assistant find misspelled words.
@@ -105,9 +113,10 @@ Point `enamel.yourdomain.com`, `mane.yourdomain.com` and the rest at the same se
 
 ## Not built yet
 
-- Taking money. Customers pay at the visit, in the business's own currency. The plan prices in `lib/apps.ts` are examples, and only the admin can change a business's plan.
-- WhatsApp and SMS reminders. They need a Meta business account or an SMS provider.
-- A text message when someone's turn is near. For now they watch the token page.
+- Taking money from customers. They pay at the visit, in the business's own currency. The plan prices in `lib/apps.ts` are examples.
+- Card payments, and plan fees that confirm themselves. Both need a merchant account.
+- WhatsApp and SMS that send themselves. They need a Meta business account or an SMS provider.
+- A text message when someone's turn is near. For now they watch the token page, or the desk sends a WhatsApp by hand.
 - Any language besides English and Urdu.
 - Home visits.
 - Email needs a Resend key. Without one, messages wait in the `outbox` table.
@@ -121,9 +130,10 @@ Point `enamel.yourdomain.com`, `mane.yourdomain.com` and the rest at the same se
 - `lib/slots.ts`, `lib/booking.ts`: which times are free, and who gets them.
 - `lib/assistant`: what the assistant is told, what it can do and how it searches documents. `lib/desk.ts` holds the actions it shares with the desk's own buttons.
 - `lib/line.ts`, `lib/queue.ts`: who is seen next, and the wait.
+- `lib/plans.ts`, `lib/whatsapp.ts`: plan payments and WhatsApp messages.
 - `lib/i18n`: the languages.
 - `components/finders`: the first screens.
 - `db`: SQL migrations, run in order.
 - `app/desk`, `app/(hub)/admin`: the business and admin sides.
 
-`npm test` runs the booking, desk, queue, language and assistant tests, `npm run typecheck` checks types.
+`npm test` runs the booking, desk, queue, plan payment, language and assistant tests, `npm run typecheck` checks types.

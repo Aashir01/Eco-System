@@ -28,7 +28,7 @@ export async function setListing(id: string, status: "live" | "suspended") {
 export async function setPlan(id: string, fd: FormData) {
   await requireAdmin();
   const plan = fd.get("plan");
-  if (isUuid(id) && isPlan(plan)) await q("update businesses set plan = $2 where id = $1", [id, plan]);
+  if (isUuid(id) && isPlan(plan)) await q("update businesses set plan = $2, plan_until = null where id = $1", [id, plan]);
   revalidatePath("/admin");
 }
 

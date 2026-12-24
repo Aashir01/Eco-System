@@ -2,8 +2,9 @@ import Link from "next/link";
 import { saveSettings } from "@/app/actions/desk";
 import { PositionField } from "@/components/desk-forms";
 import { ActionForm } from "@/components/ui";
-import { APPS, isPlan, PLANS } from "@/lib/apps";
+import { APPS, PLANS } from "@/lib/apps";
 import { requireBusiness } from "@/lib/auth";
+import { planOf } from "@/lib/plans";
 import { getT } from "@/lib/i18n/server";
 
 export default async function Settings({ params }: { params: Promise<{ slug: string }> }) {
@@ -11,7 +12,7 @@ export default async function Settings({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const { biz } = await requireBusiness(slug, "owner");
   const a = APPS[biz.app];
-  const plan = PLANS[isPlan(biz.plan) ? biz.plan : "solo"];
+  const plan = PLANS[planOf(biz)];
   return (
     <section className="editor">
       <ActionForm action={saveSettings.bind(null, slug)} submit={t("Save settings")}>
@@ -32,7 +33,7 @@ export default async function Settings({ params }: { params: Promise<{ slug: str
         <p className="soft">{t("Time zone {zone}, prices in {currency}. These are fixed once you've opened, because bookings depend on them.", { zone: biz.timezone, currency: biz.currency })}</p>
       </ActionForm>
       <h2>{t("Plan")}</h2>
-      <p>{t("You're on {plan}: {blurb}.", { plan: t(plan.name), blurb: t(plan.blurb).toLowerCase() })} <Link href="/business#plans">{t("Compare plans")}</Link>{process.env.SUPPORT_EMAIL && <> <a href={`mailto:${process.env.SUPPORT_EMAIL}?subject=Change%20plan%20for%20${encodeURIComponent(biz.name)}`}>{t("Ask us to change it")}</a></>}</p>
+      <p>{t("You're on {plan}: {blurb}.", { plan: t(plan.name), blurb: t(plan.blurb).toLowerCase() })} <Link href={`/desk/${slug}/plan`}>{t("Change or pay for your plan")}</Link></p>
     </section>
   );
 }

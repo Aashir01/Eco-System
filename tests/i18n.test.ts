@@ -1,4 +1,7 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement, Fragment } from "react";
 import { expect, test } from "vitest";
+import { rich } from "@/components/rich";
 import { english, tell, ToldError, translator } from "@/lib/i18n/core";
 import { client } from "@/lib/i18n/ur.client";
 import { server } from "@/lib/i18n/ur.server";
@@ -32,4 +35,9 @@ test("Latin names and phone numbers are kept apart from the Urdu around them", (
   expect(e.message).toBe("Name is missing.");
   expect(tell(t, e.msg)).toBe("نام رہ گیا ہے۔");
   expect(english("{n} left", { n: 2 })).toBe("2 left");
+});
+
+test("a tag and a slot with the same letter don't swallow each other", () => {
+  const out = rich(english, "<b>{service}</b> from {a} to {b}", { b: (w) => createElement("b", null, w) }, { service: "Cut", a: "10:00", b: "10:30" });
+  expect(renderToStaticMarkup(createElement(Fragment, null, out))).toBe("<b>Cut</b> from 10:00 to 10:30");
 });

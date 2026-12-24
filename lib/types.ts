@@ -10,6 +10,7 @@ export type Business = {
   area: string; lat: number | null; lng: number | null; audience: Audience;
   ask_public: boolean; // customers may ask the assistant on the public page
   walkins: boolean; // people can take a token and wait
+  plan_until: Date | null; // when a paid plan runs out
 };
 
 /** Who a place is for. Some salons and spas only take women, some barbers only men. */

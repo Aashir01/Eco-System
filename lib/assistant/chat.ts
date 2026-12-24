@@ -1,7 +1,8 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { DateTime } from "luxon";
-import { APPS, isPlan, PLANS } from "../apps";
+import { APPS, PLANS } from "../apps";
+import { planOf } from "../plans";
 import type { DeskRole } from "../auth";
 
 import { one, q } from "../db";
@@ -61,7 +62,7 @@ const card = (r: CallRow): CardView => ({ id: r.id, summary: r.summary!, state: 
 /* ---------- allowance ---------- */
 
 /** Customers can use at most half of the plan's questions, so a busy public page can't lock the owner out. */
-export const allowance = (biz: Business, kind: Kind) => { const { asks } = PLANS[isPlan(biz.plan) ? biz.plan : "solo"]; return kind === "public" ? Math.floor(asks / 2) : asks; };
+export const allowance = (biz: Business, kind: Kind) => { const { asks } = PLANS[planOf(biz)]; return kind === "public" ? Math.floor(asks / 2) : asks; };
 
 export async function usedThisMonth(bizId: string) {
   return (await one<{ n: number }>("select coalesce(sum(questions), 0)::int as n from assistant_usage where business_id = $1 and month = date_trunc('month', now())::date", [bizId]))!.n;

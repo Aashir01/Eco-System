@@ -593,3 +593,8 @@ html:lang(ur) .stats small { line-height: 1.8; }
   .week-hours label { grid-template-columns: 92px 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* ---------- plan payments ---------- */
+.steps { list-style: decimal; padding-inline-start: 1.4em; margin: 0 0 1.4em; display: grid; gap: 8px; max-width: 60ch; }
+.wallet { font-size: 1.25em; font-variant-numeric: tabular-nums; unicode-bidi: isolate; user-select: all; white-space: nowrap; }
+.terms { margin-bottom: 18px; width: auto; } .terms :is(th, td) { white-space: nowrap; padding: 6px 0; padding-inline-end: 26px; text-align: start; }

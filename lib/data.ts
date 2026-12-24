@@ -111,12 +111,12 @@ export type Photo = { id: string; width: number; height: number };
 export const photosOf = (bizId: string) => q<Photo>("select id, width, height from photos where business_id = $1 order by sort, created_at", [bizId]);
 
 export type BookingView = Booking & {
-  app: AppKey; slug: string; business: string; address: string; area: string; city: string; timezone: string; business_phone: string;
+  app: AppKey; slug: string; business: string; address: string; area: string; city: string; country: string; timezone: string; business_phone: string;
   cancel_hours: number; staff_name: string; rhythm_weeks: number | null; reviewed: boolean; owner_id: string; customer_lang: string | null; owner_lang: string; owner_email: string;
 };
 
 const VIEW = `
-  select k.*, b.app, b.slug, b.name as business, b.address, b.area, b.city, b.timezone, b.phone as business_phone, b.cancel_hours,
+  select k.*, b.app, b.slug, b.name as business, b.address, b.area, b.city, b.country, b.timezone, b.phone as business_phone, b.cancel_hours,
     b.owner_id, o.lang as owner_lang, o.email as owner_email, (select lang from users where id = k.customer_id) as customer_lang, s.name as staff_name, v.rhythm_weeks, exists (select 1 from reviews r where r.booking_id = k.id) as reviewed
   from bookings k join businesses b on b.id = k.business_id join users o on o.id = b.owner_id join staff s on s.id = k.staff_id join services v on v.id = k.service_id`;
 

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { addWalkin, callToken, finishToken, moveToken, pauseQueue, startWalkins } from "@/app/actions/queue";
 import { EmptyNote } from "@/components/cards";
 import { KeepFresh } from "@/components/queue";
-import { Phone } from "@/components/rich";
+import { Phone, WhatsApp } from "@/components/rich";
+import { baseUrl } from "@/lib/mail";
+import { aboutTurn, reach } from "@/lib/whatsapp";
 import { ActButton, ActionForm } from "@/components/ui";
 import { requireBusiness } from "@/lib/auth";
 import { bookingsAt } from "@/lib/data";
@@ -75,6 +77,7 @@ export default async function QueueDesk({ params }: { params: Promise<{ slug: st
           <h2>{t("In line")}</h2>
           {k.waiting.length === 0 && <p className="soft">{t("Nobody is waiting.")}</p>}
           <ol className="line">{k.waiting.map((w) => {
+            const chat = w.phone && reach(w.phone, biz.country, aboutTurn(w, biz.name, t, baseUrl()));
             const by = k.servers.find((s) => s.id === w.turn?.staff && !busy(s.id)) ?? k.servers.find((s) => !busy(s.id) && canTake(s, { service: w.service_id, staff: w.staff_id, women: w.women }));
             return (
               <li key={w.id}>
@@ -84,6 +87,7 @@ export default async function QueueDesk({ params }: { params: Promise<{ slug: st
                 <span className="row">
                   {by && <ActButton act={callToken.bind(null, slug, by.id, w.id)} label={t("Call for {who}", { who: by.name.split(" ")[0] })} />}
                   <ActButton act={moveToken.bind(null, slug, w.id, "missed")} label={t("Didn't come")} />
+                  {chat && <WhatsApp href={chat} label={t("WhatsApp: turn is near")} />}
                 </span>
               </li>
             );

@@ -1,7 +1,8 @@
 import { addTimeOff, inviteMember, removeMember, removeTimeOff, saveStaff } from "@/app/actions/desk";
 import { ActButton, ActionForm } from "@/components/ui";
-import { isPlan, PLANS } from "@/lib/apps";
+import { PLANS } from "@/lib/apps";
 import { requireBusiness } from "@/lib/auth";
+import { planOf } from "@/lib/plans";
 import { q } from "@/lib/db";
 import { clock, dayShort, WEEKDAYS } from "@/lib/format";
 import type { Staff } from "@/lib/types";
@@ -34,7 +35,7 @@ export default async function Team({ params }: { params: Promise<{ slug: string 
     q<{ id: string; staff_id: string; starts_at: Date; ends_at: Date; reason: string }>("select t.* from time_off t join staff s on s.id = t.staff_id where s.business_id = $1 and t.ends_at > now() order by t.starts_at", [biz.id]),
     q<{ id: string; name: string; email: string }>("select u.id, u.name, u.email from members m join users u on u.id = m.user_id where m.business_id = $1 order by u.name", [biz.id]),
   ]);
-  const plan = PLANS[isPlan(biz.plan) ? biz.plan : "solo"];
+  const plan = PLANS[planOf(biz)];
   const used = team.filter((s) => s.active).length;
   return (
     <section className="editor">

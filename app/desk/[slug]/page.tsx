@@ -10,8 +10,10 @@ import { db, q } from "@/lib/db";
 import { clock, dayLong, dayShort, money, STATUS_LABEL, time } from "@/lib/format";
 import { isDate } from "@/lib/slots";
 import type { Staff } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
-import { rich, Phone } from "@/components/rich";
+import { getT, tFor } from "@/lib/i18n/server";
+import { rich, Phone, WhatsApp } from "@/components/rich";
+import { baseUrl } from "@/lib/mail";
+import { aboutBooking, reach } from "@/lib/whatsapp";
 import { plural } from "@/lib/i18n/core";
 
 const PX = 1.5; // per minute
@@ -46,6 +48,8 @@ export default async function Diary({ params, searchParams }: { params: Promise<
   const nowMin = now.hour * 60 + now.minute;
   const takings = shown.filter((b) => b.status !== "no_show").reduce((s, b) => s + b.price_cents, 0);
   const to = (n: number) => `${at}?date=${day.plus({ days: n }).toISODate()}`;
+  const words = picked && aboutBooking(picked, picked.customer_lang ? tFor(picked.customer_lang) : t, baseUrl());
+  const chat = picked && words ? reach(picked.customer_phone, picked.country, words) : null;
   return (
     <>
       {sp.welcome && <p className="notice">{rich(t, "Your desk is open. Next, add the rest of your <a>services</a> and check your <b>hours</b>.", { a: (w) => <Link href={`${at}/services`}>{w}</Link>, b: (w) => <Link href={`${at}/team`}>{w}</Link> })}</p>}
@@ -67,7 +71,8 @@ export default async function Diary({ params, searchParams }: { params: Promise<
           {picked.note && <p className="picked-note"><bdi>{picked.note}</bdi></p>}
           <p className="soft">{t(STATUS_LABEL[picked.status])}{t(". ")}{picked.source === "walkin" ? t("Walked in.") : picked.source === "desk" ? t("Added at the desk.") : t("Booked online.")} {picked.customer_phone && <Phone n={picked.customer_phone} />} {picked.customer_email && <a href={`mailto:${picked.customer_email}`} dir="ltr">{picked.customer_email}</a>}</p>
           <div className="row">{nextSteps(picked).map((n, i) => <ActButton key={n.to} act={setStatus.bind(null, slug, picked.ref, n.to)} label={t(n.label)} tone={i ? "btn btn-quiet" : "btn"} sure={["cancelled", "declined", "no_show"].includes(n.to) ? t("Are you sure?") : undefined} />)}
-            {canMove && <MoveBooking key={`${picked.ref}${+picked.starts_at}`} refCode={picked.ref} service={picked.service_id} zone={zone} city={biz.city} current={movers.some((m) => m.id === picked.staff_id) ? picked.staff_id : movers[0]?.id} staff={movers.map(({ id, name }) => ({ id, name }))} action={deskMove.bind(null, slug, picked.ref)} />}</div>
+            {canMove && <MoveBooking key={`${picked.ref}${+picked.starts_at}`} refCode={picked.ref} service={picked.service_id} zone={zone} city={biz.city} current={movers.some((m) => m.id === picked.staff_id) ? picked.staff_id : movers[0]?.id} staff={movers.map(({ id, name }) => ({ id, name }))} action={deskMove.bind(null, slug, picked.ref)} />}
+            {chat && <WhatsApp href={chat} label={t("Message on WhatsApp")} />}</div>
         </aside>
       )}
       <div className="scroll">
